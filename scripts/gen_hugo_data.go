@@ -231,8 +231,8 @@ func main() {
 	// 2a'. Synthetic 'orig' language: prayers shown in their original
 	// language(s), driven by the original_language key table in Dolt
 	// (PIN → languages; inventory-independent, explicit + overridable).
-	// A row joins the collection iff its writings.language is one of its
-	// base PIN's original languages. Display name from i18n language/orig.
+	// A row joins per joinsOrig: original language, or fa-labelled row
+	// carrying the Arabic original. Display name from i18n language/orig.
 	log.Println("→ synthesizing 'orig' (original-language) collection...")
 	if origPrayers := buildOrigCollection(allPrayers); len(origPrayers) > 0 {
 		allPrayers["orig"] = origPrayers
@@ -1482,10 +1482,11 @@ func generateWritings(assetsDir, dataDir, staticDir string, langNames map[string
 		})
 	}
 	// Synthetic 'orig' language for the writings sections too: a row joins
-	// when its language is among its base PIN's original languages per the
-	// original_language key table. This is where the full-tablet ar/fa
-	// originals live (the prayers pipeline only covers type='prayer').
+	// per joinsOrig (original language, or fa-labelled Arabic original).
+	// This is where the full-tablet ar/fa originals live (the prayers
+	// pipeline only covers type='prayer').
 	origSet := loadOriginalLanguageSet()
+	faArabic := loadFaArabicOrigBases(origSet)
 	for _, row := range rows[1:] {
 		if len(row) < 6 {
 			continue
@@ -1493,7 +1494,7 @@ func generateWritings(assetsDir, dataDir, staticDir string, langNames map[string
 		dbType, lang, phelps, name, text := row[0], row[1], row[2], row[3], row[4]
 		_ = row[5] // source_id used for ORDER BY only
 		addEntry(dbType, lang, phelps, name, text)
-		if set := origSet[writingBaseCode(phelps)]; set != nil && set[lang] {
+		if joinsOrig(origSet, faArabic, phelps, lang) {
 			addEntry(dbType, "orig", phelps, name, text)
 		}
 	}
@@ -1535,7 +1536,7 @@ func generateWritings(assetsDir, dataDir, staticDir string, langNames map[string
 					fallbacks++
 				}
 				addEntry(dbt, lang, phelps, name, text)
-				if set := origSet[base]; set != nil && set[lang] {
+				if joinsOrig(origSet, faArabic, phelps, lang) {
 					addEntry(dbt, "orig", phelps, name, text)
 				}
 			}
@@ -1548,7 +1549,7 @@ func generateWritings(assetsDir, dataDir, staticDir string, langNames map[string
 			for _, dbt := range collOfPhelps[base] {
 				related++
 				addRelated(dbt, lang, base, phelps, name, text)
-				if set := origSet[base]; set != nil && set[lang] {
+				if joinsOrig(origSet, faArabic, phelps, lang) {
 					addRelated(dbt, "orig", base, phelps, name, text)
 				}
 			}
@@ -2683,15 +2684,155 @@ func loadOriginalLanguageSet() map[string]map[string]bool {
 	return origSet
 }
 
+// Persian function words that essentially never occur in Arabic prose.
+// Measured 2026-12-22 over the corpus: fa-labelled rows of fa-original
+// works carry them at a median 16.6% of Arabic-script words (5th
+// percentile 9.5%); fa-labelled rows of ar-original works mostly carry
+// none, because the Persian edition of an Arabic original usually IS
+// the Arabic text — Persian believers are expected to read the
+// originals (Joop, 2026-12-22). The reverse does not hold: the Arabic
+// world gets Arabic translations of Persian originals, so ar rows of
+// fa-original works never join orig by this route.
+var persianFunctionWords = map[string]bool{
+	"است": true, "می": true, "را": true, "که": true, "در": true,
+	"از": true, "این": true, "برای": true, "با": true, "شود": true,
+	"نیست": true, "اگر": true, "چون": true, "هر": true, "خود": true,
+	"چه": true, "نیز": true, "بود": true, "شده": true, "بر": true,
+	"تا": true, "گردد": true, "شد": true, "دارد": true, "کرد": true,
+	"نمی": true, "خواهد": true, "باشد": true, "کرده": true,
+}
+
+// persianMarkerCount counts Arabic-script words in text and how many of
+// them are Persian function words. Orthography is normalised first
+// (Arabic ي/ك/ة/ى and hamza forms fold to the Persian spellings, vowel
+// marks and tatweel drop), because a Persian edition typesets Arabic
+// text with Persian letterforms — script alone cannot tell the two
+// apart, function words can.
+func persianMarkerCount(text string) (markers, words int) {
+	var word []rune
+	flush := func() {
+		if len(word) == 0 {
+			return
+		}
+		words++
+		if persianFunctionWords[string(word)] {
+			markers++
+		}
+		word = word[:0]
+	}
+	for _, r := range text {
+		switch {
+		case r >= 0x064B && r <= 0x065F, r == 0x0670, r == 0x0640:
+			// vowel marks / tatweel: part of the word, not part of its identity
+		case r >= 0x0621 && r <= 0x064A, r >= 0x066E && r <= 0x06D3:
+			switch r {
+			case 'ي', 'ى', 'ئ':
+				r = 'ی'
+			case 'ك':
+				r = 'ک'
+			case 'ة':
+				r = 'ه'
+			case 'إ', 'أ', 'آ':
+				r = 'ا'
+			case 'ؤ':
+				r = 'و'
+			}
+			word = append(word, r)
+		default:
+			flush()
+		}
+	}
+	flush()
+	return markers, words
+}
+
+// faArabicBases decides, per base PIN, whether the fa-labelled edition
+// of an Arabic-original work carries the Arabic original rather than a
+// Persian translation. The decision is per base, not per row: rubrics
+// and notes around the Arabic text are legitimately Persian (PM182's
+// fa blocks 7–14 complete the ar blocks 1–6, rubrics included), so a
+// single row can look Persian while the edition is the original.
+// Threshold: Persian function words at most 3% of Arabic-script words
+// aggregated over the base's fa rows. On 2026-12-22 data that joins
+// 157 of 172 ar-original bases with fa rows and excludes the 15 whose
+// fa edition is a real Persian translation (density 3.7%–20%).
+func faArabicBases(faTextsByBase map[string][]string) map[string]bool {
+	out := map[string]bool{}
+	for base, texts := range faTextsByBase {
+		markers, words := 0, 0
+		for _, t := range texts {
+			m, w := persianMarkerCount(t)
+			markers += m
+			words += w
+		}
+		if words > 0 && float64(markers)/float64(words) <= 0.03 {
+			out[base] = true
+		}
+	}
+	return out
+}
+
+var faArabicOrigCache map[string]bool
+
+// loadFaArabicOrigBases returns the ar-original bases whose fa-labelled
+// rows carry the Arabic original (see faArabicBases), computed once
+// from every fa row in writings so the prayers and writings pipelines
+// make the same call for the same base. Orig is a thin layer on top:
+// labels and provenance in Dolt stay untouched.
+func loadFaArabicOrigBases(origSet map[string]map[string]bool) map[string]bool {
+	if faArabicOrigCache != nil {
+		return faArabicOrigCache
+	}
+	faArabicOrigCache = map[string]bool{}
+	rows := doltQuery(`
+		SELECT w.phelps, w.text
+		FROM writings w
+		JOIN original_language o ON o.phelps = LEFT(w.phelps, 7)
+		WHERE w.language = 'fa' AND o.languages = 'ar'
+		  AND w.phelps IS NOT NULL AND w.phelps <> ''
+	`)
+	byBase := map[string][]string{}
+	for _, row := range rows[1:] {
+		if len(row) < 2 {
+			continue
+		}
+		base := phelpscode.BasePIN(row[0])
+		if set := origSet[base]; set == nil || !set["ar"] || set["fa"] {
+			continue
+		}
+		byBase[base] = append(byBase[base], row[1])
+	}
+	faArabicOrigCache = faArabicBases(byBase)
+	log.Printf("  orig: fa-labelled Arabic original joins for %d of %d ar-original bases with fa rows (%d fa editions are Persian translations, left out)",
+		len(faArabicOrigCache), len(byBase), len(byBase)-len(faArabicOrigCache))
+	return faArabicOrigCache
+}
+
+// joinsOrig reports whether a row joins the synthetic 'orig' language:
+// its language is one of the base PIN's original languages, or it is an
+// fa-labelled row carrying the Arabic original of an ar-original work.
+// Lookup is by true base PIN (phelpscode.BasePIN), never by display
+// grouping key — the 9-char subnumbered grouping (Íqán, Memorials)
+// silently missed original_language before 2026-12-22.
+func joinsOrig(origSet map[string]map[string]bool, faArabic map[string]bool, phelps, lang string) bool {
+	base := phelpscode.BasePIN(phelps)
+	if set := origSet[base]; set != nil && set[lang] {
+		return true
+	}
+	return lang == "fa" && faArabic[base]
+}
+
 // buildOrigCollection assembles the synthetic 'orig' language: every prayer
-// row whose writings.language appears in its base PIN's original_language
-// entry. Rows keep their content and gain a Lang badge; versions stay unique
-// so /p/?v= permalinks keep resolving to the real language (see versionIndex).
+// row in its base PIN's original language (fa-labelled Arabic originals
+// included, see joinsOrig). Rows keep their content and gain a Lang badge;
+// versions stay unique so /p/?v= permalinks keep resolving to the real
+// language (see versionIndex).
 func buildOrigCollection(allPrayers map[string][]Prayer) []Prayer {
 	origSet := loadOriginalLanguageSet()
 	if origSet == nil {
 		return nil
 	}
+	faArabic := loadFaArabicOrigBases(origSet)
 	var out []Prayer
 	seen := map[string]bool{} // version dedup across source languages
 	for lang, prayers := range allPrayers {
@@ -2699,8 +2840,7 @@ func buildOrigCollection(allPrayers map[string][]Prayer) []Prayer {
 			continue
 		}
 		for _, p := range prayers {
-			set := origSet[basePINKey(p.Phelps)]
-			if set == nil || !set[lang] {
+			if !joinsOrig(origSet, faArabic, p.Phelps, lang) {
 				continue
 			}
 			key := p.Version
