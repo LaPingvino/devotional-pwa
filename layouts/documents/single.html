@@ -3,7 +3,7 @@
 <div class="main-content">
   {{ $groupLabels := dict "BB" "The Báb" "BH" "Bahá'u'lláh" "AB" "'Abdu'l-Bahá" "SE" "Shoghi Effendi" "UH" "Universal House of Justice" "W" "Other authors" "compilation" "Compilations" }}
   <nav class="doc-crumbs" aria-label="Breadcrumb">
-    <a class="doc-back" href="/documents/">Documents</a>
+    <a class="doc-back" href="/documents/" data-i18n="nav_writings">Writings</a>
     <span aria-hidden="true">›</span>
     <a class="doc-back-group" href="/documents/#group-{{ $doc.group }}">{{ index $groupLabels $doc.group }}</a>
     <span aria-hidden="true">›</span>
@@ -52,7 +52,7 @@
   {{ end }}
   <nav class="doc-docnav" aria-label="Neighbouring documents in this group">
     {{ with .Params.prevDoc }}<a class="doc-back" href="{{ .link }}">← {{ .title }}</a>{{ end }}
-    <a class="doc-back" href="/documents/">All documents</a>
+    <a class="doc-back" href="/documents/" data-i18n="nav_all_writings">All writings</a>
     {{ with .Params.nextDoc }}<a class="doc-back" href="{{ .link }}">{{ .title }} →</a>{{ end }}
   </nav>
   {{ if not $doc.constituents }}

@@ -2673,7 +2673,10 @@ var docWorkAliases = map[string]string{
 	"japan-will-turn-ablaze":                                       "jwta",
 	"kitab-i-aqdas":                                                "aqdas",
 	"kitab-i-iqan":                                                 "iqan",
+	"letters_australia_new_zealand":                                "lanz",
 	"light-of-the-world":                                           "light",
+	"living_the_life":                                              "livingthelife",
+	"muhj_1963_1986":                                               "muhj6386",
 	"paris-talks":                                                  "paristalks",
 	"prayers-and-meditations":                                      "pm",
 	"proclamation-of-bahaullah":                                    "proclamation",
@@ -2723,6 +2726,10 @@ var docTitles = map[string]string{
 	"highendeavours":               "High Endeavours: Messages to Alaska",
 	"huquqcodif":                   "Codification of the Law of Ḥuqúqu'lláh",
 	"issuesstudy":                  "Issues Related to the Study of the Bahá'í Faith",
+	"lanz":                         "Letters from the Guardian to Australia and New Zealand",
+	"lights_of_guidance":           "Lights of Guidance",
+	"livingthelife":                "Living the Life",
+	"muhj6386":                     "Messages from the Universal House of Justice 1963–1986",
 	"jwta":                         "Japan Will Turn Ablaze",
 	"marriagefamily":               "Bahá'í Marriage and Family Life",
 	"proclamation":                 "Proclamation of Bahá'u'lláh",
@@ -2731,6 +2738,22 @@ var docTitles = map[string]string{
 	"twelvetalks":                  "Twelve Table Talks",
 	"uhj20020401":                  "Letter to the World's Religious Leaders (2002)",
 	"worldsurvey":                  "A World Survey: The Bahá'í Faith 1844–1944",
+}
+
+// Sourced author/group overrides for works whose author is known but
+// whose constituents are uncoded (or excerpt-coded across authors), so
+// majority-code inference would misfile them as compilations. Evidence:
+// bahai.chat works list author + cycle state.md. Mixed-author
+// compilations (jwta, marriagefamily, conservation,
+// consultationcompilation, divorce, familylife2008, give_me_thy_grace)
+// deliberately have no entry and stay compilations.
+var docGroupOverrides = map[string]string{
+	"tababbas":                     "AB", // Tablets of 'Abdu'l-Bahá 'Abbás; 793 constituents NULL
+	"additional-tablets-bahaullah": "BH", // revealed by Bahá'u'lláh, spine-only
+	"foundations-of-world-unity":   "AB", // 'Abdu'l-Bahá talks (PUP constituents)
+	"worldsurvey":                  "SE", // Shoghi Effendi, 1944
+	"bahaifunds":                   "SE", // extracts all Shoghi Effendi letters 1923-1957
+	"consultationkolstoe":          "W",  // John E. Kolstoe, authored book
 }
 
 var docGroupAuthors = map[string]string{
@@ -2886,7 +2909,11 @@ func buildDocuments(colls []docCollectionRow, types []WritingTypeDef, works []do
 	for _, d := range docs {
 		codes := append(append([]string{}, collCodes[d.Key]...), workCodes[d.Key]...)
 		if d.Group == "" {
-			d.Group = inferDocGroup(codes)
+			if g, ok := docGroupOverrides[d.Key]; ok {
+				d.Group = g
+			} else {
+				d.Group = inferDocGroup(codes)
+			}
 		}
 		if d.Author == "" {
 			d.Author = docGroupAuthors[d.Group]

@@ -121,6 +121,9 @@ func TestBuildDocumentsMergesSources(t *testing.T) {
 		t.Errorf("aqdas type-def doc wrong: %+v", aq)
 	}
 	tab := byKey["tababbas"]
+	if tab.Group != "AB" || tab.Author != "'Abdu'l-Bahá" {
+		t.Errorf("tababbas override must group AB despite NULL constituents: %+v", tab)
+	}
 	if !tab.IdentityOnly || tab.Coded != 0 || len(tab.Constituents) != 1 || tab.Constituents[0].Code != "" {
 		t.Errorf("NULL position must stay visible, identity-only: %+v", tab)
 	}
@@ -149,5 +152,29 @@ func TestInferDocGroupMajority(t *testing.T) {
 	}
 	if g := inferDocGroup(nil); g != "compilation" {
 		t.Errorf("empty: got %s", g)
+	}
+}
+
+func TestDocGroupOverrides(t *testing.T) {
+	colls := []docCollectionRow{
+		{Key: "worldsurvey", Position: 1, Code: "", Title: "TOC"},
+		{Key: "consultationkolstoe", Position: 1, Code: "", Title: "Ch 1"},
+		{Key: "jwta", Position: 1, Code: "", Title: "Section"},
+		{Key: "mixedcoded", Position: 1, Code: "SEAAAAA", Title: "x"},
+		{Key: "mixedcoded", Position: 2, Code: "SEBBBBB", Title: "y"},
+	}
+	docs := buildDocuments(colls, nil, nil, nil, nil)
+	byKey := map[string]Document{}
+	for _, d := range docs {
+		byKey[d.Key] = d
+	}
+	if byKey["worldsurvey"].Group != "SE" || byKey["consultationkolstoe"].Group != "W" {
+		t.Errorf("sourced overrides not applied: %+v", byKey)
+	}
+	if byKey["jwta"].Group != "compilation" {
+		t.Errorf("mixed compilation must stay compilation: %+v", byKey["jwta"])
+	}
+	if byKey["mixedcoded"].Group != "SE" {
+		t.Errorf("inference fallback broken: %+v", byKey["mixedcoded"])
 	}
 }

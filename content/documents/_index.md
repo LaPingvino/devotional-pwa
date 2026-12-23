@@ -1,3 +1,3 @@
 ---
-title: "Documents"
+title: "Writings"
 ---

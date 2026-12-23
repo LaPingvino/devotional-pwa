@@ -1,136 +1,23 @@
-{{ partial "head.html" (dict "Title" "Writings" "Lang" "en") }}
-<div class="main-content">
-  <h1 data-i18n="nav_writings">Writings</h1>
-  <p style="color:var(--text-secondary); margin-bottom:1rem;">
-    <span id="writings-total">{{ len site.Data.writings }}</span> <span data-i18n="writings_works">works</span>
-    · <span data-i18n="writings_subtitle">Sacred texts of the Bahá'í Faith in multiple languages.</span>
-  </p>
-
-  <div class="lang-controls">
-    <input type="search" id="writings-search"
-           placeholder="Search works or authors…"
-           data-i18n-placeholder="writings_search"
-           autocomplete="off"
-           style="flex:1; min-width:200px; padding:.45rem .75rem; border:1px solid var(--border); border-radius:6px; background:var(--surface); color:var(--text); font-size:.95rem;">
-  </div>
-  <p id="writings-count-msg" style="font-size:.8rem; color:var(--text-secondary); margin:.4rem 0 1rem;"></p>
-
-  {{/* Group writings by author_prefix; preserve order from data/writings.json. */}}
-  {{ $byPrefix := dict }}
-  {{ $prefixOrder := slice }}
-  {{ $prefixAuthor := dict }}
-  {{ range site.Data.writings }}
-    {{ $pref := .author_prefix | default "_" }}
-    {{ if not (isset $byPrefix $pref) }}
-      {{ $byPrefix = merge $byPrefix (dict $pref (slice .)) }}
-      {{ $prefixOrder = $prefixOrder | append $pref }}
-      {{ $prefixAuthor = merge $prefixAuthor (dict $pref .author) }}
-    {{ else }}
-      {{ $existing := index $byPrefix $pref }}
-      {{ $byPrefix = merge $byPrefix (dict $pref ($existing | append .)) }}
-    {{ end }}
-  {{ end }}
-
-  {{/* Canonical author display order: BB, BH, AB, SE, UH, then anything else. */}}
-  {{ $canon := slice "BB" "BH" "AB" "SE" "UH" }}
-  {{ $ordered := slice }}
-  {{ range $canon }}
-    {{ if in $prefixOrder . }}{{ $ordered = $ordered | append . }}{{ end }}
-  {{ end }}
-  {{ range $prefixOrder }}
-    {{ if not (in $canon .) }}{{ $ordered = $ordered | append . }}{{ end }}
-  {{ end }}
-
-  {{/* Map author_prefix → the writings_author_<code> i18n key (same labels
-       used by the top-bar dropdown). Author-section headings + writing-card
-       titles get JS-time translation via data-i18n. */}}
-  {{ $authorLabelKey := dict "BB" "writings_author_bab" "BH" "writings_author_baha" "AB" "writings_author_abdul" "SE" "writings_author_shoghi" "UH" "writings_author_uhj" }}
-  {{ $legacyI18n := dict "lawh" "writing_other_tablets" }}
-
-  <div id="writings-by-author">
-    {{ range $pref := $ordered }}
-    {{ $works := index $byPrefix $pref }}
-    {{ $author := index $prefixAuthor $pref }}
-    {{ $authorKey := index $authorLabelKey $pref }}
-    <section class="author-section" data-prefix="{{ $pref }}" data-author="{{ $author | lower }}">
-      <h2 class="author-heading">
-        {{ if $authorKey }}
-        <span class="author-name" data-i18n="{{ $authorKey }}">{{ $author }}</span>
-        {{ else }}
-        <span class="author-name">{{ $author }}</span>
-        {{ end }}
-        <span class="author-count" dir="ltr">{{ len $works }}</span>
-      </h2>
-      <div class="writings-grid">
-        {{ range $works }}
-        {{ $wt := . }}
-        {{ $k := .key }}
-        {{ $i18nKey := index $legacyI18n $k }}
-        {{ if not $i18nKey }}{{ $i18nKey = printf "writing_%s" (replace $k "-" "_") }}{{ end }}
-        <div class="writing-card"
-             data-title="{{ .title | lower }}"
-             data-key="{{ .key | lower }}"
-             data-author="{{ .author | lower }}"
-             data-langcount="{{ len .langs }}">
-          <h2><a href="/writings/{{ .key }}/" data-i18n="{{ $i18nKey }}">{{ .title }}</a></h2>
-          <p class="writing-lang-count">{{ len .langs }} <span data-i18n="languages">languages</span></p>
-          <div class="writing-lang-list">
-            {{ range .langs }}
-            <a href="/writings/{{ $wt.key }}/{{ .code | lower }}/" class="lang-chip">{{ .name }}</a>
-            {{ end }}
-          </div>
-        </div>
-        {{ end }}
-      </div>
-    </section>
-    {{ end }}
-  </div>
-</div>
-
+{{/* /writings/ index merged into /documents/ (Joop, 2026-12-23): the two
+     indexes were duplicates and the header led here. This template is now
+     only a redirect so bookmarks survive; reading pages under
+     /writings/<type>/ are untouched. JS preserves ?q=/filter/group and
+     #hash; meta refresh is the no-JS fallback. */}}
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Writings — Holy Writings</title>
+<link rel="canonical" href="https://holywritings.net/documents/">
+<meta http-equiv="refresh" content="0; url=/documents/">
 <script>
-(function() {
-  var search   = document.getElementById('writings-search');
-  var msg      = document.getElementById('writings-count-msg');
-  var sections = Array.from(document.querySelectorAll('.author-section'));
-  var cards    = Array.from(document.querySelectorAll('.writing-card'));
-
-  search.addEventListener('input', filter);
-
-  function filter() {
-    var q = search.value.toLowerCase().trim();
-    var shown = 0;
-    cards.forEach(function(c) {
-      // Match against English title/author (data-* attrs), the key, AND
-      // whatever the current i18n layer has rendered into the link/author
-      // textContent — so searches like "paroladoj" or "paris" both hit.
-      var titleEl = c.querySelector('h2 a');
-      var titleText = titleEl ? titleEl.textContent.toLowerCase() : '';
-      var sec = c.closest('.author-section');
-      var authEl = sec ? sec.querySelector('.author-name') : null;
-      var authText = authEl ? authEl.textContent.toLowerCase() : '';
-      var hit = !q
-        || c.dataset.title.indexOf(q) !== -1
-        || c.dataset.author.indexOf(q) !== -1
-        || c.dataset.key.indexOf(q) !== -1
-        || titleText.indexOf(q) !== -1
-        || authText.indexOf(q) !== -1;
-      c.style.display = hit ? '' : 'none';
-      if (hit) shown++;
-    });
-    sections.forEach(function(s) {
-      var any = Array.from(s.querySelectorAll('.writing-card'))
-                     .some(function(c) { return c.style.display !== 'none'; });
-      s.style.display = any ? '' : 'none';
-    });
-    var total = cards.length;
-    if (q) {
-      msg.textContent = shown + ' / ' + total;
-    } else {
-      msg.textContent = '';
-    }
-  }
-
-  filter();
+(function () {
+  var target = '/documents/' + location.search + location.hash;
+  location.replace(target);
 })();
 </script>
-{{ partial "foot.html" . }}
+</head>
+<body>
+<p>The writings index has moved to <a href="/documents/">/documents/</a>.</p>
+</body>
+</html>
