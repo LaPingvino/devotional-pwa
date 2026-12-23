@@ -1598,3 +1598,28 @@ td.il-marker { width: 18px; padding: 2px 3px; vertical-align: top; padding-top: 
     margin: 0;
   }
 }
+
+/* Header fit steps (language-flip hamburger fix, 2026-12-23): longer
+   translated labels must shrink gaps/font, then wrap to a second row —
+   never flip a desktop header into the phone hamburger. JS adds these
+   classes in order; .collapsed (hamburger) is phone-width only. */
+.site-header.compact nav a { margin-left: .4rem; font-size: .8rem; }
+.site-header.compact .title { font-size: 1.05rem; }
+.site-header.tight nav a { margin-left: .28rem; font-size: .75rem; }
+.site-header.tight .title { font-size: .95rem; margin-right: .4rem; }
+.site-header.two-row { padding-bottom: .35rem; }
+.site-header.two-row nav { flex-wrap: wrap; }
+
+/* Documents dropdown group chips (Accolade ribbon groups, adapted):
+   one registry (documents.json) drives menu, index and search-others;
+   chips filter to a group, group More… launches the index for that group.
+   Phone: sideways scroll, >=44px targets. Desktop: wrap. */
+.nav-group-chips { display:flex; gap:.35rem; padding:.45rem .6rem .1rem; flex-wrap:wrap; }
+.nav-group-chip { border:1px solid var(--border); background:var(--surface); color:var(--text);
+  border-radius:999px; padding:.25rem .65rem; font-size:.78rem; cursor:pointer; min-height:32px; }
+.nav-group-chip.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+.nav-menu-mode { margin-left:auto; border:none; background:none; color:var(--text-secondary);
+  font-size:.75rem; cursor:pointer; padding:.25rem .3rem; white-space:nowrap; }
+.site-header.collapsed .nav-group-chips { flex-wrap:nowrap; overflow-x:auto; -webkit-overflow-scrolling:touch; }
+.site-header.collapsed .nav-group-chip { min-height:44px; padding:.5rem .9rem; flex:0 0 auto; }
+.site-header.collapsed .nav-dropdown-menu a { min-height:44px; display:flex; align-items:center; }

@@ -1,0 +1,152 @@
+{{ partial "head.html" (dict "Title" "Documents" "Lang" "en") }}
+<div class="main-content">
+  <h1>Documents</h1>
+  <p style="color:var(--text-secondary); margin-bottom:1rem;">
+    <span id="documents-total">{{ len site.Data.documents }}</span> documents
+    · every collection, compilation and aligned work in the dataset, grouped and searchable.
+    Identity-only documents are catalogued and coded, with no text held yet.
+  </p>
+
+  <div class="lang-controls">
+    <input type="search" id="documents-search"
+           placeholder="Search title, code, author…"
+           autocomplete="off"
+           style="flex:1; min-width:200px; padding:.45rem .75rem; border:1px solid var(--border); border-radius:6px; background:var(--surface); color:var(--text); font-size:.95rem;">
+  </div>
+  <div class="doc-filter-row" role="group" aria-label="Filter by held text">
+    <button type="button" class="doc-filter-btn active" data-filter="all">All</button>
+    <button type="button" class="doc-filter-btn" data-filter="held">Held text</button>
+    <button type="button" class="doc-filter-btn" data-filter="identity">Identity only</button>
+  </div>
+  <nav class="doc-group-jumps" aria-label="Jump to group">
+    {{ range $group := slice "BB" "BH" "AB" "SE" "UH" "W" "compilation" }}
+    {{ $docs := where site.Data.documents "group" $group }}
+    {{ if $docs }}<a href="#group-{{ $group }}">{{ index (dict "BB" "The Báb" "BH" "Bahá'u'lláh" "AB" "'Abdu'l-Bahá" "SE" "Shoghi Effendi" "UH" "Universal House of Justice" "W" "Other authors" "compilation" "Compilations") $group }} ({{ len $docs }})</a>{{ end }}
+    {{ end }}
+  </nav>
+  <p id="documents-count-msg" style="font-size:.8rem; color:var(--text-secondary); margin:.4rem 0 1rem;"></p>
+
+  {{ $groupOrder := slice "BB" "BH" "AB" "SE" "UH" "W" "compilation" }}
+  {{ $groupLabels := dict "BB" "The Báb" "BH" "Bahá'u'lláh" "AB" "'Abdu'l-Bahá" "SE" "Shoghi Effendi" "UH" "Universal House of Justice" "W" "Other authors" "compilation" "Compilations" }}
+  <div id="documents-by-group">
+    {{ range $group := $groupOrder }}
+    {{ $docs := where site.Data.documents "group" $group }}
+    {{ if $docs }}
+    <section class="author-section doc-group" id="group-{{ $group }}" data-group="{{ $group }}">
+      <h2 class="author-heading">
+        <span class="author-name">{{ index $groupLabels $group }}</span>
+        <span class="author-count" dir="ltr">{{ len $docs }}</span>
+      </h2>
+      <div class="writings-grid">
+        {{ range $docs }}
+        <div class="writing-card doc-card"
+             data-search="{{ lower .title }} {{ lower .key }} {{ lower .author }} {{ $group }}"
+             data-identity="{{ if .identity_only }}1{{ else }}0{{ end }}">
+          <h2><a class="doc-card-link" href="{{ .link }}">{{ .title }}</a></h2>
+          <p class="doc-key" dir="ltr">{{ .key }}</p>
+          <p class="writing-lang-count">
+            {{ if .identity_only }}<span class="doc-badge doc-badge-identity">identity only</span>
+            {{ else }}<span class="doc-badge doc-badge-held">held text</span>{{ end }}
+            {{ if .positions }}{{ .coded }}/{{ .positions }} coded{{ end }}
+            {{ if .blocks }} · {{ .joined }}/{{ .blocks }} blocks joined{{ end }}
+            {{ if .langs }} · {{ len .langs }} languages{{ end }}
+          </p>
+          {{ if .langs }}
+          <p class="doc-langs">{{ delimit .langs " · " }}</p>
+          {{ end }}
+        </div>
+        {{ end }}
+      </div>
+    </section>
+    {{ end }}
+    {{ end }}
+  </div>
+  {{ if not site.Data.documents }}
+  <p>No documents data in this build yet — it is generated from the dataset at build time.</p>
+  {{ end }}
+</div>
+
+<style>
+.doc-filter-row { display:flex; gap:.4rem; margin:.6rem 0 0; flex-wrap:wrap; }
+.doc-filter-btn { padding:.35rem .8rem; border:1px solid var(--border); border-radius:999px; background:var(--surface); color:var(--text); cursor:pointer; font-size:.85rem; }
+.doc-filter-btn.active { background:var(--accent); color:#fff; border-color:var(--accent); }
+.doc-badge { display:inline-block; padding:.05rem .45rem; border-radius:999px; font-size:.72rem; font-weight:700; border:1px solid; }
+.doc-badge-held { color:#1a5fb4; border-color:#1a5fb4; }
+.doc-badge-identity { color:#b45f06; border-color:#b45f06; border-style:dashed; }
+.doc-key { font-family:monospace; font-size:.75rem; color:var(--text-secondary); margin:.1rem 0; }
+.doc-group-jumps { display:flex; gap:.9rem; flex-wrap:wrap; margin:.8rem 0 0; font-size:.88rem; }
+.doc-group-jumps a { color:var(--accent); }
+.doc-group { scroll-margin-top:4.5rem; }
+.doc-langs { font-size:.78rem; color:var(--text-secondary); margin:.2rem 0 0; word-break:break-word; }
+</style>
+
+<script>
+(function() {
+  var search = document.getElementById('documents-search');
+  var msg = document.getElementById('documents-count-msg');
+  var sections = Array.from(document.querySelectorAll('.doc-group'));
+  var cards = Array.from(document.querySelectorAll('.doc-card'));
+  var buttons = Array.from(document.querySelectorAll('.doc-filter-btn'));
+  var filterMode = 'all';
+
+  // Arriving from the menu's "Search all documents…" link carries ?q=.
+  var params = new URLSearchParams(location.search);
+  var q0 = params.get('q');
+  if (q0) search.value = q0;
+  var group0 = params.get('group');
+  if (group0) {
+    sections.forEach(function(sec) {
+      if (sec.dataset.group !== group0) sec.style.display = 'none';
+    });
+    var jump = document.getElementById('group-' + group0);
+    if (jump) setTimeout(function() { jump.scrollIntoView(); }, 0);
+  }
+  var f0 = params.get('filter');
+  if (f0 === 'held' || f0 === 'identity') {
+    filterMode = f0;
+    buttons.forEach(function(b) { b.classList.toggle('active', b.dataset.filter === f0); });
+  }
+  // Card links carry the current search/filter so the document page's
+  // breadcrumb/back link returns here with state intact.
+  function refreshCardLinks() {
+    var q = search.value.trim();
+    var suffix = (q || filterMode !== 'all')
+      ? '?q=' + encodeURIComponent(q) + '&filter=' + filterMode : '';
+    cards.forEach(function(c) {
+      var a = c.querySelector('.doc-card-link');
+      if (a) a.href = a.pathname + suffix;
+    });
+  }
+
+  function apply() {
+    var q = search.value.toLowerCase().trim();
+    var shown = 0;
+    cards.forEach(function(c) {
+      var hit = (!q || c.dataset.search.indexOf(q) !== -1)
+        && (filterMode === 'all'
+            || (filterMode === 'identity' && c.dataset.identity === '1')
+            || (filterMode === 'held' && c.dataset.identity === '0'));
+      c.style.display = hit ? '' : 'none';
+      if (hit) shown++;
+    });
+    sections.forEach(function(s) {
+      var any = Array.from(s.querySelectorAll('.doc-card'))
+                     .some(function(c) { return c.style.display !== 'none'; });
+      s.style.display = (any && (!group0 || s.dataset.group === group0)) ? '' : 'none';
+    });
+    msg.textContent = (q || filterMode !== 'all') ? shown + ' / ' + cards.length : '';
+    refreshCardLinks();
+  }
+  search.addEventListener('input', apply);
+  buttons.forEach(function(b) {
+    b.addEventListener('click', function() {
+      buttons.forEach(function(x) { x.classList.remove('active'); });
+      b.classList.add('active');
+      filterMode = b.dataset.filter;
+      apply();
+    });
+  });
+  apply();
+})();
+</script>
+{{ partial "foot.html" . }}

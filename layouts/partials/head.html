@@ -193,49 +193,47 @@
                  data-i18n-placeholder="writings_dropdown_filter"
                  autocomplete="off">
         </div>
-        <div class="nav-dropdown-scroll">
-          {{/* Auto-build dropdown from site.Data.writings, grouped by author_prefix.
-               Canonical order: BB → BH → AB → SE → UH → any other.
-               i18n key for the work is writing_<key with - replaced by _>;
-               the lawh entry historically uses writing_other_tablets, kept as
-               special case until the legacy yaml key is removed. */}}
-          {{ $byPrefix := dict }}
-          {{ $prefixOrder := slice }}
-          {{ range site.Data.writings }}
-            {{ $pref := .author_prefix | default "_" }}
-            {{ if not (isset $byPrefix $pref) }}
-              {{ $byPrefix = merge $byPrefix (dict $pref (slice .)) }}
-              {{ $prefixOrder = $prefixOrder | append $pref }}
-            {{ else }}
-              {{ $existing := index $byPrefix $pref }}
-              {{ $byPrefix = merge $byPrefix (dict $pref ($existing | append .)) }}
-            {{ end }}
+        <div class="nav-group-chips" role="group" aria-label="Document groups">
+          <button type="button" class="nav-group-chip active" data-group="">All</button>
+          {{ range $group := slice "BB" "BH" "AB" "SE" "UH" "W" "compilation" }}
+          {{ if where site.Data.documents "group" $group }}<button type="button" class="nav-group-chip" data-group="{{ $group }}">{{ $group }}</button>{{ end }}
           {{ end }}
-          {{ $canon := slice "BB" "BH" "AB" "SE" "UH" }}
-          {{ $ordered := slice }}
-          {{ range $canon }}{{ if in $prefixOrder . }}{{ $ordered = $ordered | append . }}{{ end }}{{ end }}
-          {{ range $prefixOrder }}{{ if not (in $canon .) }}{{ $ordered = $ordered | append . }}{{ end }}{{ end }}
+          <button type="button" class="nav-menu-mode" id="nav-menu-mode" title="Smart: recent documents first. Fixed: canonical author order.">Smart</button>
+        </div>
+        <div class="nav-dropdown-scroll">
+          {{/* Auto-build dropdown from site.Data.documents (collections +
+               type defs + alignment works, merged by gen_hugo_data.go),
+               grouped by author group in canonical order. The list is
+               capped by JS to what fits the device viewport; the rest
+               lives behind the "Search all documents…" link below, so the
+               menu never grows as documents are added. */}}
+          {{ $groupOrder := slice "BB" "BH" "AB" "SE" "UH" "W" "compilation" }}
+          {{ $groupLabels := dict "BB" "The Báb" "BH" "Bahá'u'lláh" "AB" "'Abdu'l-Bahá" "SE" "Shoghi Effendi" "UH" "Universal House of Justice" "W" "Other authors" "compilation" "Compilations" }}
           {{ $authorLabelKey := dict "BB" "writings_author_bab" "BH" "writings_author_baha" "AB" "writings_author_abdul" "SE" "writings_author_shoghi" "UH" "writings_author_uhj" }}
           {{ $legacyI18n := dict "lawh" "writing_other_tablets" }}
-          {{ range $pref := $ordered }}
-            {{ $works := index $byPrefix $pref }}
-            {{ $labelKey := index $authorLabelKey $pref }}
-            {{ $authorName := (index $works 0).author }}
-            {{ if $labelKey }}
-              <div class="nav-dropdown-group-label" data-i18n="{{ $labelKey }}">{{ $authorName }}</div>
-            {{ else }}
-              <div class="nav-dropdown-group-label">{{ $authorName }}</div>
-            {{ end }}
-            {{ range $works }}
-              {{ $k := .key }}
-              {{ $i18nKey := index $legacyI18n $k }}
-              {{ if not $i18nKey }}{{ $i18nKey = printf "writing_%s" (replace $k "-" "_") }}{{ end }}
-              <a href="/writings/{{ $k }}/" data-i18n="{{ $i18nKey }}" data-search="{{ lower .title }} {{ lower $k }} {{ lower .author }}">{{ .title }}</a>
+          {{ range $group := $groupOrder }}
+            {{ $docs := where site.Data.documents "group" $group }}
+            {{ if $docs }}
+              {{ $labelKey := index $authorLabelKey $group }}
+              {{ if $labelKey }}
+                <div class="nav-dropdown-group-label" data-group="{{ $group }}" data-i18n="{{ $labelKey }}">{{ index $groupLabels $group }}</div>
+              {{ else }}
+                <div class="nav-dropdown-group-label" data-group="{{ $group }}">{{ index $groupLabels $group }}</div>
+              {{ end }}
+              {{ range $docs }}
+                {{ if .has_type_def }}
+                  {{ $i18nKey := index $legacyI18n .key }}
+                  {{ if not $i18nKey }}{{ $i18nKey = printf "writing_%s" (replace .key "-" "_") }}{{ end }}
+                  <a href="{{ .link }}" data-group="{{ $group }}" data-i18n="{{ $i18nKey }}" data-search="{{ lower .title }} {{ lower .key }} {{ lower .author }}">{{ .title }}</a>
+                {{ else }}
+                  <a href="{{ .link }}" data-group="{{ $group }}" data-search="{{ lower .title }} {{ lower .key }} {{ lower .author }}">{{ .title }}</a>
+                {{ end }}
+              {{ end }}
             {{ end }}
           {{ end }}
         </div>
         <div class="nav-dropdown-divider"></div>
-        <a href="/writings/" data-i18n="nav_all_writings" class="nav-dropdown-all">All writings…</a>
+        <a href="/documents/" id="documents-search-others" class="nav-dropdown-all">Search all documents…</a>
       </div>
     </div>
     <a href="/library/" data-i18n="nav_library">Library</a>
@@ -252,12 +250,28 @@
   var tog=document.getElementById('nav-toggle');
   var nav=document.getElementById('site-nav');
 
-  // Detect overflow: if nav wraps past header height or overflows horizontally, collapse to hamburger
+  // Header fit: longer translated labels shrink gaps/font (compact,
+  // tight), then wrap to a second row (two-row). The phone hamburger
+  // (.collapsed) is for phone widths only — a language change must never
+  // flip a desktop header into it (bug 2026-12-23, proven at 800px:
+  // English fits one row, Finnish wrapped and collapsed).
+  var PHONE_MAX = 720;
+  function headerFits() {
+    return header.scrollHeight <= 60 && header.scrollWidth <= header.clientWidth + 1;
+  }
   function checkOverflow(){
-    header.classList.remove('collapsed');
+    header.classList.remove('collapsed','compact','tight','two-row');
     nav.classList.remove('open');
-    // If header is taller than one row (56px + tolerance) or overflows width, nav needs hamburger
-    if(header.scrollHeight>60 || header.scrollWidth>header.clientWidth+1){header.classList.add('collapsed')}
+    if (window.innerWidth <= PHONE_MAX) {
+      if (!headerFits()) header.classList.add('collapsed');
+      return;
+    }
+    if (headerFits()) return;
+    header.classList.add('compact');
+    if (headerFits()) return;
+    header.classList.add('tight');
+    if (headerFits()) return;
+    header.classList.add('two-row'); // wrap, still a desktop header
   }
   window.__checkNavOverflow = checkOverflow;
   checkOverflow();
@@ -281,37 +295,186 @@
     if(nav&&nav.classList.contains('open')&&!nav.contains(e.target)&&e.target!==tog){nav.classList.remove('open')}
   });
 
-  // Writings dropdown live filter
+  // Writings/documents dropdown: live filter over the full document set,
+  // display capped to what fits the device viewport. Remainder (and any
+  // typed filter) goes through the "Search all documents…" link, so the
+  // menu size adapts to the device and never grows with the dataset.
   var wfilter = document.getElementById('writings-dropdown-filter');
   if (wfilter) {
     var scroll = document.querySelector('#writings-dropdown-menu .nav-dropdown-scroll');
-    var items = scroll ? Array.from(scroll.querySelectorAll('a')) : [];
-    var labels = scroll ? Array.from(scroll.querySelectorAll('.nav-dropdown-group-label')) : [];
+    var others = document.getElementById('documents-search-others');
+    var children = scroll ? Array.from(scroll.children) : [];
+
+    var groupFilter = '';
+    var chips = Array.from(document.querySelectorAll('.nav-group-chip'));
+    chips.forEach(function(chip) {
+      chip.addEventListener('click', function(e) {
+        e.stopPropagation();
+        chips.forEach(function(c) { c.classList.remove('active'); });
+        chip.classList.add('active');
+        groupFilter = chip.dataset.group || '';
+        applyFilter();
+      });
+    });
+
+    // Smart vs Fixed (Accolade ribbon lock, adapted): Smart puts recently
+    // opened documents first (phone default), Fixed is canonical author
+    // order (desktop default). Toggle persists in localStorage.
+    var modeBtn = document.getElementById('nav-menu-mode');
+    var menuMode = localStorage.getItem('hw_menu_mode')
+      || (window.innerWidth <= 720 ? 'smart' : 'fixed');
+    function recentDocs() {
+      try { return JSON.parse(localStorage.getItem('hw_recent_docs') || '[]'); }
+      catch (e) { return []; }
+    }
+    // Record this page if it is a document in the registry.
+    (function recordRecent() {
+      var here = location.pathname;
+      var link = children.filter(function(el) {
+        return el.tagName === 'A' && el.pathname === here;
+      })[0];
+      if (!link) return;
+      var list = recentDocs().filter(function(r) { return r.href !== here; });
+      list.unshift({ href: here, title: link.textContent.trim() });
+      try { localStorage.setItem('hw_recent_docs', JSON.stringify(list.slice(0, 8))); } catch (e) {}
+    })();
+    function renderRecent() {
+      var old = scroll.querySelectorAll('.nav-recent');
+      old.forEach(function(el) { el.remove(); });
+      if (modeBtn) modeBtn.textContent = menuMode === 'smart' ? '⚡ Smart' : '🔒 Fixed';
+      if (menuMode !== 'smart' || groupFilter || wfilter.value.trim()) return;
+      var recents = recentDocs();
+      if (!recents.length) return;
+      var label = document.createElement('div');
+      label.className = 'nav-dropdown-group-label nav-recent';
+      label.textContent = 'Recent';
+      scroll.insertBefore(label, scroll.firstChild);
+      recents.slice().reverse().forEach(function(r) {
+        var a = document.createElement('a');
+        a.href = r.href;
+        a.textContent = r.title;
+        a.className = 'nav-recent';
+        a.dataset.search = r.title.toLowerCase();
+        label.after(a);
+      });
+      children = Array.from(scroll.children);
+    }
+    if (modeBtn) modeBtn.addEventListener('click', function(e) {
+      e.stopPropagation();
+      menuMode = menuMode === 'smart' ? 'fixed' : 'smart';
+      try { localStorage.setItem('hw_menu_mode', menuMode); } catch (err) {}
+      renderRecent();
+      applyFilter();
+    });
+
+    function itemHeight(el) {
+      // offsetHeight is 0 while the dropdown is display:none; fall back to
+      // the CSS row size so the cap is sane before first open.
+      return el.offsetHeight || (el.classList.contains('nav-dropdown-group-label') ? 26 : 38);
+    }
+    function heightBudget() {
+      var headerH = header ? header.offsetHeight : 56;
+      // Reserve room for the filter box, divider + search-others link.
+      return Math.max(120, window.innerHeight - headerH - 110);
+    }
     function applyFilter() {
       var q = wfilter.value.toLowerCase().trim();
-      items.forEach(function(a) {
-        if (!q) { a.style.display = ''; return; }
-        var hay = (a.textContent + ' ' + (a.dataset.search || '')).toLowerCase();
-        a.style.display = hay.indexOf(q) >= 0 ? '' : 'none';
+      var budget = heightBudget();
+      var used = 0, shown = 0, matched = 0;
+      // First pass: which items match the filter?
+      var match = children.map(function(el) {
+        if (el.tagName !== 'A') return false;
+        if (groupFilter && el.dataset.group !== groupFilter) return false;
+        var hay = (el.textContent + ' ' + (el.dataset.search || '')).toLowerCase();
+        return !q || hay.indexOf(q) >= 0;
       });
-      // Hide group labels whose group has no visible items below
-      labels.forEach(function(lbl) {
-        if (!q) { lbl.style.display = ''; return; }
-        var n = lbl.nextElementSibling, anyVisible = false;
-        while (n && !n.classList.contains('nav-dropdown-group-label')) {
-          if (n.tagName === 'A' && n.style.display !== 'none') { anyVisible = true; break; }
-          n = n.nextElementSibling;
+      children.forEach(function(el, i) {
+        if (el.classList.contains('nav-dropdown-group-label')) {
+          // Show a label only if a matching item below it will be shown.
+          var labelH = itemHeight(el);
+          var anyBelow = false;
+          for (var j = i + 1; j < children.length; j++) {
+            if (children[j].classList.contains('nav-dropdown-group-label')) break;
+            if (match[j]) { anyBelow = true; break; }
+          }
+          if (anyBelow && used + labelH + 38 <= budget) {
+            el.style.display = '';
+            used += labelH;
+          } else {
+            el.style.display = 'none';
+          }
+          return;
         }
-        lbl.style.display = anyVisible ? '' : 'none';
+        if (!match[i]) { el.style.display = 'none'; return; }
+        matched++;
+        var h = itemHeight(el);
+        if (used + h <= budget) {
+          el.style.display = '';
+          used += h;
+          shown++;
+        } else {
+          el.style.display = 'none';
+        }
       });
+      if (others) {
+        var rest = matched - shown;
+        var base = groupFilter ? 'More ' + groupFilter + '…' : 'Search all documents…';
+        others.textContent = rest > 0 ? base + ' (' + rest + ' more)' : base;
+        var qs = [];
+        if (groupFilter) qs.push('group=' + encodeURIComponent(groupFilter));
+        if (q) qs.push('q=' + encodeURIComponent(wfilter.value.trim()));
+        others.href = '/documents/' + (qs.length ? '?' + qs.join('&') : '');
+      }
     }
     wfilter.addEventListener('input', applyFilter);
-    // Keep dropdown open while typing inside; Escape clears
     wfilter.addEventListener('keydown', function(e) {
       if (e.key === 'Escape') { wfilter.value = ''; applyFilter(); wfilter.blur(); }
     });
-    // Stop dropdown from closing when clicking inside the input
     wfilter.addEventListener('click', function(e) { e.stopPropagation(); });
+    // Recompute the cap when the device/viewport changes or menu opens.
+    window.addEventListener('resize', applyFilter);
+    window.addEventListener('orientationchange', applyFilter);
+    var dropdown = wfilter.closest('.nav-dropdown');
+    if (dropdown) {
+      dropdown.addEventListener('mouseenter', applyFilter);
+      dropdown.addEventListener('focusin', applyFilter);
+      dropdown.addEventListener('click', applyFilter);
+    }
+    renderRecent();
+    applyFilter();
+
+    // Keyboard (Accolade key tips, adapted cheaply): '/' opens the filter,
+    // Esc closes the dropdown / goes back a level, arrows move in the list.
+    document.addEventListener('keydown', function(e) {
+      var tag = (document.activeElement || {}).tagName;
+      if (e.key === '/' && tag !== 'INPUT' && tag !== 'TEXTAREA') {
+        e.preventDefault();
+        if (header.classList.contains('collapsed')) {
+          nav.classList.add('open');
+          var dd = wfilter.closest('.nav-dropdown');
+          if (dd) dd.classList.add('open');
+        }
+        wfilter.focus();
+      } else if (e.key === 'Escape') {
+        var dd2 = wfilter.closest('.nav-dropdown');
+        if (dd2) dd2.classList.remove('open');
+        nav.classList.remove('open');
+        if (document.activeElement === wfilter) wfilter.blur();
+      } else if ((e.key === 'ArrowDown' || e.key === 'ArrowUp')
+                 && document.activeElement
+                 && document.activeElement.closest
+                 && document.activeElement.closest('#writings-dropdown-menu')) {
+        e.preventDefault();
+        var links = Array.from(scroll.querySelectorAll('a'))
+          .filter(function(a) { return a.style.display !== 'none'; });
+        var i = links.indexOf(document.activeElement);
+        var next = e.key === 'ArrowDown'
+          ? links[Math.min(i + 1, links.length - 1)]
+          : links[Math.max(i - 1, 0)];
+        if (next) next.focus();
+        else if (links.length) links[0].focus();
+      }
+    });
   }
 })();
 </script>

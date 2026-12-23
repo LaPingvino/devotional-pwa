@@ -1,0 +1,112 @@
+{{ partial "head.html" (dict "Title" .Title "Lang" "en") }}
+{{ $doc := .Params.doc }}
+<div class="main-content">
+  {{ $groupLabels := dict "BB" "The Báb" "BH" "Bahá'u'lláh" "AB" "'Abdu'l-Bahá" "SE" "Shoghi Effendi" "UH" "Universal House of Justice" "W" "Other authors" "compilation" "Compilations" }}
+  <nav class="doc-crumbs" aria-label="Breadcrumb">
+    <a class="doc-back" href="/documents/">Documents</a>
+    <span aria-hidden="true">›</span>
+    <a class="doc-back-group" href="/documents/#group-{{ $doc.group }}">{{ index $groupLabels $doc.group }}</a>
+    <span aria-hidden="true">›</span>
+    <span aria-current="page">{{ $doc.title }}</span>
+    <span class="doc-key" dir="ltr">{{ $doc.key }}</span>
+  </nav>
+  <h1>{{ $doc.title }}</h1>
+  <p style="color:var(--text-secondary); margin-bottom:1rem;">
+    {{ $doc.author }}
+    {{ if $doc.identity_only }}· <span class="doc-badge doc-badge-identity">identity only — no text held yet</span>
+    {{ else }}· <span class="doc-badge doc-badge-held">held text</span>{{ end }}
+    {{ if $doc.positions }}· {{ $doc.coded }}/{{ $doc.positions }} constituents coded{{ end }}
+    {{ if $doc.blocks }}· {{ $doc.joined }}/{{ $doc.blocks }} aligned blocks joined{{ end }}
+    {{ if $doc.langs }}· languages: {{ delimit $doc.langs " · " }}{{ end }}
+  </p>
+
+  {{ if $doc.constituents }}
+  <div class="lang-controls">
+    <input type="search" id="constituent-search"
+           placeholder="Filter constituents by title or code…"
+           autocomplete="off"
+           style="flex:1; min-width:200px; padding:.45rem .75rem; border:1px solid var(--border); border-radius:6px; background:var(--surface); color:var(--text); font-size:.95rem;">
+  </div>
+  <p id="constituent-count-msg" style="font-size:.8rem; color:var(--text-secondary); margin:.4rem 0 1rem;"></p>
+  <ol class="doc-constituents">
+    {{ range $doc.constituents }}
+    <li class="doc-constituent" id="pos-{{ .position }}" data-search="{{ lower .title }} {{ lower .code }}">
+      <span class="doc-pos" dir="ltr">{{ .position }}</span>
+      {{ if .code }}
+        {{ $parts := split .code ":" }}
+        {{ $base := index $parts 0 }}
+        {{ if gt (len $base) 7 }}{{ $base = substr $base 0 7 }}{{ end }}
+        <a class="doc-code" dir="ltr" href="/phelps/{{ lower $base }}/{{ if gt (len $parts) 1 }}#{{ index $parts 1 }}{{ end }}">{{ .code }}</a>
+      {{ else }}
+        <span class="doc-unidentified">unidentified</span>
+      {{ end }}
+      {{ if .title }}<span class="doc-ctitle">{{ .title }}</span>{{ end }}
+      {{ if .langs }}<span class="doc-clangs">{{ delimit .langs " · " }}</span>{{ end }}
+      <span class="doc-prevnext">
+        {{ if gt .position 1 }}<a href="#pos-{{ sub .position 1 }}" aria-label="Previous constituent">↑ prev</a>{{ end }}
+        {{ if lt .position (len $doc.constituents) }}<a href="#pos-{{ add .position 1 }}" aria-label="Next constituent">next ↓</a>{{ end }}
+      </span>
+    </li>
+    {{ end }}
+  </ol>
+  {{ end }}
+  <nav class="doc-docnav" aria-label="Neighbouring documents in this group">
+    {{ with .Params.prevDoc }}<a class="doc-back" href="{{ .link }}">← {{ .title }}</a>{{ end }}
+    <a class="doc-back" href="/documents/">All documents</a>
+    {{ with .Params.nextDoc }}<a class="doc-back" href="{{ .link }}">{{ .title }} →</a>{{ end }}
+  </nav>
+  {{ if not $doc.constituents }}
+  <p>No constituent list is recorded for this document yet. It is catalogued
+     here so it can be found; identification is still in progress.</p>
+  {{ end }}
+</div>
+
+<style>
+.doc-badge { display:inline-block; padding:.05rem .45rem; border-radius:999px; font-size:.72rem; font-weight:700; border:1px solid; }
+.doc-badge-held { color:#1a5fb4; border-color:#1a5fb4; }
+.doc-badge-identity { color:#b45f06; border-color:#b45f06; border-style:dashed; }
+.doc-constituents { list-style:none; padding:0; margin:0; }
+.doc-constituent { display:flex; gap:.7rem; align-items:baseline; padding:.45rem .2rem; border-bottom:1px solid var(--border); flex-wrap:wrap; }
+.doc-pos { color:var(--text-secondary); font-size:.8rem; min-width:2.2rem; text-align:right; }
+.doc-code { font-family:monospace; font-size:.85rem; white-space:nowrap; }
+.doc-unidentified { font-style:italic; color:#b45f06; font-size:.85rem; white-space:nowrap; }
+.doc-ctitle { flex:1; min-width:200px; }
+.doc-crumbs { display:flex; gap:.45rem; flex-wrap:wrap; align-items:baseline; font-size:.88rem; margin-bottom:.6rem; color:var(--text-secondary); }
+.doc-crumbs a { color:var(--accent); }
+.doc-key { font-family:monospace; font-size:.75rem; }
+.doc-prevnext { font-size:.78rem; white-space:nowrap; margin-left:auto; }
+.doc-prevnext a { color:var(--accent); margin-left:.5rem; }
+.doc-constituent { scroll-margin-top:4.5rem; }
+.doc-docnav { display:flex; gap:1rem; flex-wrap:wrap; justify-content:space-between; margin:1.2rem 0; font-size:.9rem; }
+.doc-clangs { font-size:.78rem; color:var(--text-secondary); }
+</style>
+
+<script>
+(function() {
+  // Breadcrumb/back links return to the index with search/filter intact.
+  var params = new URLSearchParams(location.search);
+  var q = params.get('q'), f = params.get('filter');
+  if (q || f) {
+    var suffix = '?q=' + encodeURIComponent(q || '') + '&filter=' + encodeURIComponent(f || 'all');
+    document.querySelectorAll('.doc-back').forEach(function(a) { a.href = a.pathname + suffix; });
+    document.querySelectorAll('.doc-back-group').forEach(function(a) {
+      a.href = a.pathname + suffix + a.hash;
+    });
+  }
+  var search = document.getElementById('constituent-search');
+  if (!search) return;
+  var msg = document.getElementById('constituent-count-msg');
+  var items = Array.from(document.querySelectorAll('.doc-constituent'));
+  search.addEventListener('input', function() {
+    var q = search.value.toLowerCase().trim();
+    var shown = 0;
+    items.forEach(function(li) {
+      var hit = !q || li.dataset.search.indexOf(q) !== -1;
+      li.style.display = hit ? '' : 'none';
+      if (hit) shown++;
+    });
+    msg.textContent = q ? shown + ' / ' + items.length : '';
+  });
+})();
+</script>
+{{ partial "foot.html" . }}

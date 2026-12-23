@@ -1,0 +1,22 @@
+{{/* Generic collection pages for documents without an i18n writings/<type>
+     reader page, generated from data/documents.json (gen_hugo_data.go).
+     Type-def documents keep their /writings/<key>/ page and are skipped.
+     Prev/next follow the documents order within the author group. */}}
+{{ $docs := site.Data.documents }}
+{{ range $i, $doc := $docs }}
+  {{ if not $doc.has_type_def }}
+    {{ $prev := dict }}
+    {{ $next := dict }}
+    {{ range $j, $other := $docs }}
+      {{ if and (eq $other.group $doc.group) (lt $j $i) }}{{ $prev = $other }}{{ end }}
+      {{ if and (eq $other.group $doc.group) (gt $j $i) (not $next) }}{{ $next = $other }}{{ end }}
+    {{ end }}
+    {{ $.AddPage (dict
+      "path"    $doc.key
+      "title"   $doc.title
+      "kind"    "page"
+      "layout"  "single"
+      "params"  (dict "doc" $doc "prevDoc" $prev "nextDoc" $next)
+    ) }}
+  {{ end }}
+{{ end }}

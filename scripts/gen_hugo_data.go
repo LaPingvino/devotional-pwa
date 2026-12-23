@@ -484,6 +484,11 @@ func main() {
 	writingRefs := generateWritings(assetsDir, dataDir, staticDir, langNames)
 	log.Printf("  writing refs: %d base codes have backlinks", len(writingRefs))
 
+	// 6a'. Documents index: collections + type defs + alignment works,
+	// grouped/searchable at /documents/ so new compilations are reachable
+	// without growing the menu.
+	generateDocuments(dataDir, staticDir)
+
 	// 6b. Authors by Phelps prefix (signature on detail/single pages).
 	// data/authors.json is consumed at build time by Hugo templates
 	// (site.Data.authors); static-served copy is fetched at runtime by JS.
@@ -2578,6 +2583,464 @@ func queryUncategorized() []InventoryEntry {
 		})
 	}
 	return out
+}
+
+// ---- Documents index -------------------------------------------------------
+//
+// The writings menu/index is driven by the 31 i18n writings/<type> defs, but
+// Dolt also holds writing_collections (compilations keyed position by
+// position) and passage_alignment works that have no type def and therefore
+// no page and no menu entry. The documents index merges all three sources
+// into one grouped, searchable list (data/documents.json + static copy,
+// following the writings.json pattern) so every landed document is reachable
+// without growing the menu: the dropdown caps itself to the device and the
+// remainder lives behind the /documents/ search link.
+//
+// Identity rules are unchanged: this only reads. Constituent codes link to
+// the existing /phelps/<base>/ detail; NULL positions are shown as
+// unidentified, never hidden (absence is meaning).
+
+type Document struct {
+	Key          string           `json:"key"`
+	Title        string           `json:"title"`
+	TitleDerived bool             `json:"title_derived,omitempty"` // humanized from key, no sourced title
+	Author       string           `json:"author"`
+	Group        string           `json:"group"` // BB BH AB SE UH W compilation
+	Link         string           `json:"link"`
+	HasTypeDef   bool             `json:"has_type_def,omitempty"`
+	Positions    int              `json:"positions,omitempty"` // collection positions
+	Coded        int              `json:"coded,omitempty"`     // positions with a code
+	Blocks       int              `json:"blocks,omitempty"`    // alignment spine blocks
+	Joined       int              `json:"joined,omitempty"`    // alignment blocks joined to a code
+	Langs        []string         `json:"langs"`               // held-text languages, sorted
+	IdentityOnly bool             `json:"identity_only,omitempty"`
+	Constituents []DocConstituent `json:"constituents,omitempty"` // only when no type def page exists
+}
+
+type DocConstituent struct {
+	Position int      `json:"position"`
+	Code     string   `json:"code,omitempty"` // empty = unidentified position
+	Title    string   `json:"title,omitempty"`
+	Langs    []string `json:"langs,omitempty"`
+}
+
+// Raw inputs, kept separate from the queries so the merge is unit-testable.
+type docCollectionRow struct {
+	Key, Code, Title string
+	Position         int
+}
+type docAlignmentWork struct {
+	WorkKey string
+	Blocks  int
+	Joined  int
+	Codes   []string // distinct joined codes
+}
+
+// Alignment work_keys and collection/type keys name the same work
+// differently (directives_from_the_guardian vs directivesfromtheguardian,
+// god_passes_by vs gpb). This alias map is display plumbing only; identity
+// lives in the codes. Unknown work_keys become their own document.
+var docWorkAliases = map[string]string{
+	"a-codification-of-the-law-of-huququllah":                      "huquqcodif",
+	"a-world-survey-the-bahai-faith-1844-1944":                     "worldsurvey",
+	"additional-prayers-abdul-baha":                                "apab",
+	"additional-prayers-bahaullah":                                 "apbh",
+	"bahai_administration":                                         "bahaiadmin",
+	"bahai_funds_and_contributions":                                "bahaifunds",
+	"bahai_marriage_and_family_life":                               "marriagefamily",
+	"bahai_meetings":                                               "bahaimeetings",
+	"call-of-the-divine-beloved":                                   "call",
+	"century_of_light":                                             "centuryoflight",
+	"citadel_of_faith":                                             "citadelfaith",
+	"compilation-on-bahai-education":                               "education",
+	"conservation_of_the_earths_resources":                         "conservation",
+	"consultation":                                                 "consultationkolstoe",
+	"consultation_a_compilation":                                   "consultationcompilation",
+	"dawn_of_a_new_day":                                            "dawnofanewday",
+	"days-of-remembrance":                                          "days",
+	"directives_from_the_guardian":                                 "directivesfromtheguardian",
+	"epistle-to-the-son-of-the-wolf":                               "esw",
+	"excellence_in_all_things":                                     "excellenceinallthings",
+	"excerpts_from_the_writings_of_the_guardian_on_the_bahai_life": "guardianbahailife",
+	"family_life":                                                  "familylife",
+	"family_life_2008":                                             "familylife2008",
+	"fire_and_light":                                               "fireandlight",
+	"framework_for_action":                                         "frameworkaction",
+	"gems-of-divine-mysteries":                                     "gems",
+	"god_passes_by":                                                "gpb",
+	"high_endeavours":                                              "highendeavours",
+	"issues_related_to_the_study_of_the_bahai_faith":               "issuesstudy",
+	"japan-will-turn-ablaze":                                       "jwta",
+	"kitab-i-aqdas":                                                "aqdas",
+	"kitab-i-iqan":                                                 "iqan",
+	"light-of-the-world":                                           "light",
+	"paris-talks":                                                  "paristalks",
+	"prayers-and-meditations":                                      "pm",
+	"proclamation-of-bahaullah":                                    "proclamation",
+	"qayyumul-asma":                                                "qayyum_al_asma",
+	"secret-of-divine-civilization":                                "sdc",
+	"selections-abdul-baha":                                        "swab",
+	"selections-writings-of-the-bab":                               "swb",
+	"some-answered-questions":                                      "saq",
+	"summons-of-the-lord-of-hosts":                                 "summons",
+	"tabernacle-of-unity":                                          "tabernacle",
+	"tablets-of-abdul-baha-abbas":                                  "tababbas",
+	"tablets-of-bahaullah":                                         "tablets",
+	"tablets-of-the-divine-plan":                                   "divineplan",
+	"tablets-to-the-hague":                                         "hague",
+	"travelers-narrative":                                          "tn",
+	"twelve-table-talks":                                           "twelvetalks",
+	"uhj_msg_20020401_001":                                         "uhj20020401",
+	"will-and-testament-abdul-baha":                                "wt",
+}
+
+// Sourced display titles for collection keys that have no i18n type def.
+// Anything not listed here (and without a type def) gets a humanized key,
+// flagged title_derived so the gap stays visible in the data.
+var docTitles = map[string]string{
+	"additional-tablets-bahaullah": "Additional Tablets and Extracts from Tablets Revealed by Bahá'u'lláh",
+	"arohanui":                     "Arohanui",
+	"bahaiadmin":                   "Bahá'í Administration",
+	"bahaifunds":                   "Bahá'í Funds and Contributions",
+	"bahaimeetings":                "Bahá'í Meetings",
+	"centuryoflight":               "Century of Light",
+	"citadelfaith":                 "Citadel of Faith",
+	"conservation":                 "Conservation of the Earth's Resources",
+	"consultationcompilation":      "Consultation: A Compilation",
+	"consultationkolstoe":          "Consultation (Kolstoe)",
+	"dawnofanewday":                "Dawn of a New Day",
+	"directivesfromtheguardian":    "Directives from the Guardian",
+	"divorce":                      "Divorce",
+	"education":                    "Compilation on Bahá'í Education",
+	"excellenceinallthings":        "Excellence in All Things",
+	"familylife":                   "Family Life",
+	"familylife2008":               "Family Life (2008)",
+	"fireandlight":                 "Fire and Light",
+	"foundations-of-world-unity":   "Foundations of World Unity",
+	"frameworkaction":              "Framework for Action",
+	"guardianbahailife":            "Excerpts from the Writings of the Guardian on the Bahá'í Life",
+	"hague":                        "Tablets to The Hague",
+	"highendeavours":               "High Endeavours: Messages to Alaska",
+	"huquqcodif":                   "Codification of the Law of Ḥuqúqu'lláh",
+	"issuesstudy":                  "Issues Related to the Study of the Bahá'í Faith",
+	"jwta":                         "Japan Will Turn Ablaze",
+	"marriagefamily":               "Bahá'í Marriage and Family Life",
+	"proclamation":                 "Proclamation of Bahá'u'lláh",
+	"tababbas":                     "Tablets of 'Abdu'l-Bahá 'Abbás",
+	"tablet-to-dr-auguste-forel":   "Tablet to Dr Auguste Forel",
+	"twelvetalks":                  "Twelve Table Talks",
+	"uhj20020401":                  "Letter to the World's Religious Leaders (2002)",
+	"worldsurvey":                  "A World Survey: The Bahá'í Faith 1844–1944",
+}
+
+var docGroupAuthors = map[string]string{
+	"BB":          "The Báb",
+	"BH":          "Bahá'u'lláh",
+	"AB":          "'Abdu'l-Bahá",
+	"SE":          "Shoghi Effendi",
+	"UH":          "Universal House of Justice",
+	"W":           "Other authors",
+	"compilation": "Compilations",
+}
+
+var docGroupOrder = map[string]int{"BB": 0, "BH": 1, "AB": 2, "SE": 3, "UH": 4, "W": 5, "compilation": 6}
+
+// humanizeDocKey turns a machine key into a readable fallback title.
+func humanizeDocKey(key string) string {
+	words := strings.FieldsFunc(key, func(r rune) bool { return r == '-' || r == '_' })
+	for i, w := range words {
+		if w == "" {
+			continue
+		}
+		words[i] = strings.ToUpper(w[:1]) + w[1:]
+	}
+	return strings.Join(words, " ")
+}
+
+// cleanConstituentTitle strips bracketed process notes (minting provenance
+// recorded in writing_collections.title) from reader-facing titles.
+func cleanConstituentTitle(t string) string {
+	var b strings.Builder
+	depth := 0
+	for _, r := range t {
+		switch r {
+		case '[':
+			depth++
+		case ']':
+			if depth > 0 {
+				depth--
+			}
+		default:
+			if depth == 0 {
+				b.WriteRune(r)
+			}
+		}
+	}
+	return strings.Join(strings.Fields(b.String()), " ")
+}
+
+// docCodeGroup maps a constituent code to its author group, or "" when the
+// code carries no author assertion (XX editorial, XT X-terminal, TMP).
+func docCodeGroup(code string) string {
+	if len(code) >= 2 {
+		switch code[:2] {
+		case "BB", "BH", "AB", "SE", "UH":
+			return code[:2]
+		}
+	}
+	if strings.HasPrefix(code, "W") && len(code) == 7 {
+		return "W"
+	}
+	return ""
+}
+
+// inferDocGroup: a clear majority (>=60% of author-asserting codes) names
+// the group; mixed compilations stay compilations rather than claiming an
+// author the constituents do not support.
+func inferDocGroup(codes []string) string {
+	counts := map[string]int{}
+	total := 0
+	for _, c := range codes {
+		if g := docCodeGroup(c); g != "" {
+			counts[g]++
+			total++
+		}
+	}
+	if total == 0 {
+		return "compilation"
+	}
+	best, bestN := "", 0
+	for g, n := range counts {
+		if n > bestN {
+			best, bestN = g, n
+		}
+	}
+	if bestN*5 >= total*3 {
+		return best
+	}
+	return "compilation"
+}
+
+// buildDocuments merges collections + type defs + alignment works.
+// heldLangs maps base code (first 7 chars) to held writings languages;
+// typeLangs maps writings type (db_type) to held languages, for type-def
+// documents that have no collection.
+func buildDocuments(colls []docCollectionRow, types []WritingTypeDef, works []docAlignmentWork,
+	heldLangs map[string][]string, typeLangs map[string][]string) []Document {
+
+	docs := map[string]*Document{}
+	get := func(key string) *Document {
+		d, ok := docs[key]
+		if !ok {
+			d = &Document{Key: key, Langs: []string{}}
+			docs[key] = d
+		}
+		return d
+	}
+
+	// Type defs first: they carry sourced title/author and the reader page.
+	typeByKey := map[string]WritingTypeDef{}
+	for _, wt := range types {
+		typeByKey[wt.Key] = wt
+		d := get(wt.Key)
+		d.Title = wt.Title
+		d.Author = wt.Author
+		d.Group = wt.AuthorPrefix
+		d.HasTypeDef = true
+		d.Link = "/writings/" + wt.Key + "/"
+		if langs := typeLangs[wt.DBType]; len(langs) > 0 {
+			d.Langs = append(d.Langs, langs...)
+		}
+	}
+
+	// Collections: positions, coded count, constituents, held languages.
+	collCodes := map[string][]string{}
+	for _, r := range colls {
+		d := get(r.Key)
+		d.Positions++
+		if r.Code != "" {
+			d.Coded++
+			collCodes[r.Key] = append(collCodes[r.Key], r.Code)
+		}
+		d.Constituents = append(d.Constituents, DocConstituent{
+			Position: r.Position,
+			Code:     r.Code,
+			Title:    cleanConstituentTitle(r.Title),
+		})
+	}
+
+	// Alignment works merge onto their canonical document.
+	workCodes := map[string][]string{}
+	for _, w := range works {
+		key := w.WorkKey
+		if alias, ok := docWorkAliases[key]; ok {
+			key = alias
+		}
+		d := get(key)
+		d.Blocks += w.Blocks
+		d.Joined += w.Joined
+		workCodes[key] = append(workCodes[key], w.Codes...)
+	}
+
+	out := make([]Document, 0, len(docs))
+	for _, d := range docs {
+		codes := append(append([]string{}, collCodes[d.Key]...), workCodes[d.Key]...)
+		if d.Group == "" {
+			d.Group = inferDocGroup(codes)
+		}
+		if d.Author == "" {
+			d.Author = docGroupAuthors[d.Group]
+		}
+		if d.Title == "" {
+			if t, ok := docTitles[d.Key]; ok {
+				d.Title = t
+			} else {
+				d.Title = humanizeDocKey(d.Key)
+				d.TitleDerived = true
+			}
+		}
+		if d.Link == "" {
+			d.Link = "/documents/" + d.Key + "/"
+		}
+		// Held languages from constituent bases, union with type langs.
+		langSet := map[string]bool{}
+		for _, l := range d.Langs {
+			langSet[l] = true
+		}
+		baseSeen := map[string]bool{}
+		for _, c := range codes {
+			if len(c) < 7 || baseSeen[c[:7]] {
+				continue
+			}
+			baseSeen[c[:7]] = true
+			for _, l := range heldLangs[c[:7]] {
+				langSet[l] = true
+			}
+		}
+		d.Langs = d.Langs[:0]
+		for l := range langSet {
+			d.Langs = append(d.Langs, l)
+		}
+		sort.Strings(d.Langs)
+		d.IdentityOnly = len(d.Langs) == 0
+		// Constituents only where no reader page exists; type-def works
+		// already render their contents. Alignment-only documents get
+		// their joined codes as constituents so the page is not empty.
+		if d.HasTypeDef {
+			d.Constituents = nil
+		} else {
+			if len(d.Constituents) == 0 && len(workCodes[d.Key]) > 0 {
+				seen := map[string]bool{}
+				pos := 0
+				for _, c := range workCodes[d.Key] {
+					if seen[c] {
+						continue
+					}
+					seen[c] = true
+					pos++
+					d.Constituents = append(d.Constituents, DocConstituent{Position: pos, Code: c})
+				}
+			}
+			sort.Slice(d.Constituents, func(i, j int) bool {
+				return d.Constituents[i].Position < d.Constituents[j].Position
+			})
+			for i := range d.Constituents {
+				c := d.Constituents[i].Code
+				if len(c) >= 7 {
+					if langs := heldLangs[c[:7]]; len(langs) > 0 {
+						d.Constituents[i].Langs = append([]string{}, langs...)
+						sort.Strings(d.Constituents[i].Langs)
+					}
+				}
+			}
+		}
+		out = append(out, *d)
+	}
+	sort.Slice(out, func(i, j int) bool {
+		gi, gj := docGroupOrder[out[i].Group], docGroupOrder[out[j].Group]
+		if gi != gj {
+			return gi < gj
+		}
+		return out[i].Title < out[j].Title
+	})
+	return out
+}
+
+func generateDocuments(dataDir, staticDir string) {
+	log.Println("→ documents index...")
+	var colls []docCollectionRow
+	for _, row := range doltQuery(`
+		SELECT collection_key, position, COALESCE(phelps,''), COALESCE(title,'')
+		FROM writing_collections ORDER BY collection_key, position`)[1:] {
+		if len(row) < 4 {
+			continue
+		}
+		pos, _ := strconv.Atoi(row[1])
+		colls = append(colls, docCollectionRow{Key: row[0], Position: pos, Code: row[2], Title: row[3]})
+	}
+
+	worksByKey := map[string]*docAlignmentWork{}
+	var workOrder []string
+	for _, row := range doltQuery(`
+		SELECT work_key, COUNT(*), SUM(phelps IS NOT NULL AND phelps <> '')
+		FROM passage_alignment GROUP BY work_key`)[1:] {
+		if len(row) < 3 {
+			continue
+		}
+		blocks, _ := strconv.Atoi(row[1])
+		joined, _ := strconv.Atoi(row[2])
+		worksByKey[row[0]] = &docAlignmentWork{WorkKey: row[0], Blocks: blocks, Joined: joined}
+		workOrder = append(workOrder, row[0])
+	}
+	for _, row := range doltQuery(`
+		SELECT DISTINCT work_key, phelps FROM passage_alignment
+		WHERE phelps IS NOT NULL AND phelps <> '' ORDER BY work_key, phelps`)[1:] {
+		if len(row) < 2 {
+			continue
+		}
+		if w, ok := worksByKey[row[0]]; ok {
+			w.Codes = append(w.Codes, row[1])
+		}
+	}
+	var works []docAlignmentWork
+	for _, k := range workOrder {
+		works = append(works, *worksByKey[k])
+	}
+
+	heldLangs := map[string][]string{}
+	for _, row := range doltQuery(`
+		SELECT DISTINCT LEFT(w.phelps,7), w.language FROM writings w
+		WHERE LEFT(w.phelps,7) IN (
+			SELECT LEFT(phelps,7) FROM writing_collections WHERE phelps IS NOT NULL
+			UNION
+			SELECT LEFT(phelps,7) FROM passage_alignment WHERE phelps IS NOT NULL
+		) ORDER BY 1, 2`)[1:] {
+		if len(row) < 2 {
+			continue
+		}
+		heldLangs[row[0]] = append(heldLangs[row[0]], row[1])
+	}
+
+	typeLangs := map[string][]string{}
+	for _, row := range doltQuery(`
+		SELECT DISTINCT type, language FROM writings
+		WHERE type IS NOT NULL AND type <> '' ORDER BY 1, 2`)[1:] {
+		if len(row) < 2 {
+			continue
+		}
+		typeLangs[row[0]] = append(typeLangs[row[0]], row[1])
+	}
+
+	docs := buildDocuments(colls, loadWritingTypes(), works, heldLangs, typeLangs)
+	writeJSON(filepath.Join(dataDir, "documents.json"), docs)
+	writeJSON(filepath.Join(staticDir, "documents.json"), docs)
+	identityOnly := 0
+	for _, d := range docs {
+		if d.IdentityOnly {
+			identityOnly++
+		}
+	}
+	log.Printf("  %d documents (%d identity-only)", len(docs), identityOnly)
 }
 
 func writeJSON(path string, v any) {

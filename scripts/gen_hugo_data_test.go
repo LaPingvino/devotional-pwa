@@ -79,3 +79,75 @@ func TestJoinsOrig(t *testing.T) {
 		}
 	}
 }
+
+func TestBuildDocumentsMergesSources(t *testing.T) {
+	colls := []docCollectionRow{
+		{Key: "directivesfromtheguardian", Position: 2, Code: "SEBWAYL", Title: "28 Bahai WAY OF LIFE [SE mnemonic minted]"},
+		{Key: "directivesfromtheguardian", Position: 1, Code: "SEALBSA", Title: "1 Stories"},
+		{Key: "tababbas", Position: 1, Code: "", Title: "Tablet 1"},
+		{Key: "aqdas", Position: 1, Code: "BH00001:1", Title: ""},
+	}
+	types := []WritingTypeDef{
+		{Key: "aqdas", Title: "Kitáb-i-Aqdas", Author: "Bahá'u'lláh", AuthorPrefix: "BH", DBType: "aqdas"},
+		{Key: "bayan_persian", Title: "Persian Bayán", Author: "The Báb", AuthorPrefix: "BB", DBType: "bayan_persian"},
+	}
+	works := []docAlignmentWork{
+		{WorkKey: "directives_from_the_guardian", Blocks: 317, Joined: 317, Codes: []string{"SEALBSA", "SEBWAYL"}},
+		{WorkKey: "kitab-i-aqdas", Blocks: 1145, Joined: 1145, Codes: []string{"BH00001:1", "UHAQDAS:no1"}},
+		{WorkKey: "give_me_thy_grace", Blocks: 71, Joined: 0},
+	}
+	held := map[string][]string{"BH00001": {"ar", "en"}, "SEALBSA": {"en"}}
+	typeLangs := map[string][]string{"bayan_persian": {"fa"}}
+	docs := buildDocuments(colls, types, works, held, typeLangs)
+	byKey := map[string]Document{}
+	for _, d := range docs {
+		byKey[d.Key] = d
+	}
+	if len(docs) != 5 {
+		t.Fatalf("docs=%d want 5 (alias merge, no duplicates): %+v", len(docs), byKey)
+	}
+	dg := byKey["directivesfromtheguardian"]
+	if dg.Group != "SE" || dg.Link != "/documents/directivesfromtheguardian/" || dg.Positions != 2 || dg.Coded != 2 || dg.Blocks != 317 {
+		t.Errorf("directives merged wrong: %+v", dg)
+	}
+	if len(dg.Constituents) != 2 || dg.Constituents[0].Position != 1 || dg.Constituents[1].Title != "28 Bahai WAY OF LIFE" {
+		t.Errorf("constituents not position-ordered/cleaned: %+v", dg.Constituents)
+	}
+	if dg.IdentityOnly {
+		t.Error("directives has held en text via SEALBSA, not identity-only")
+	}
+	aq := byKey["aqdas"]
+	if !aq.HasTypeDef || aq.Link != "/writings/aqdas/" || aq.Constituents != nil || aq.Blocks != 1145 {
+		t.Errorf("aqdas type-def doc wrong: %+v", aq)
+	}
+	tab := byKey["tababbas"]
+	if !tab.IdentityOnly || tab.Coded != 0 || len(tab.Constituents) != 1 || tab.Constituents[0].Code != "" {
+		t.Errorf("NULL position must stay visible, identity-only: %+v", tab)
+	}
+	grace := byKey["give_me_thy_grace"]
+	if !grace.TitleDerived || grace.Title != "Give Me Thy Grace" || grace.Group != "compilation" {
+		t.Errorf("alignment-only doc derived title/group wrong: %+v", grace)
+	}
+	if byKey["bayan_persian"].IdentityOnly {
+		t.Error("type-def doc with type langs must not be identity-only")
+	}
+	// Group order BB before BH before SE before compilation.
+	if docs[0].Group != "BB" || docs[len(docs)-1].Group != "compilation" {
+		t.Errorf("group ordering wrong: %s ... %s", docs[0].Group, docs[len(docs)-1].Group)
+	}
+}
+
+func TestInferDocGroupMajority(t *testing.T) {
+	if g := inferDocGroup([]string{"SEAAAAA", "SEBBBBB", "BH00001", "XXEDTAA"}); g != "SE" {
+		t.Errorf("majority SE: got %s", g)
+	}
+	if g := inferDocGroup([]string{"BH00001", "AB00001", "SEAAAAA", "UHAAAAA"}); g != "compilation" {
+		t.Errorf("mixed compilation: got %s", g)
+	}
+	if g := inferDocGroup([]string{"WESBANE", "WITCINS"}); g != "W" {
+		t.Errorf("W namespace: got %s", g)
+	}
+	if g := inferDocGroup(nil); g != "compilation" {
+		t.Errorf("empty: got %s", g)
+	}
+}
