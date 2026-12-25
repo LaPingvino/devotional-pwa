@@ -140,6 +140,50 @@ func TestBuildDocumentsMergesSources(t *testing.T) {
 	}
 }
 
+// Regression (2026-12-25, live 480 docs): the same work under a squashed
+// collection key and a separated alignment work_key showed twice —
+// lights_of_guidance/Lightsofguidance, messages_to_canada/Messagescanada,
+// unrestrained_as_the_wind/Unrestrainedasthewind, uhj_msg_*/uhj<date>.
+func TestBuildDocumentsAliasDuplicates(t *testing.T) {
+	colls := []docCollectionRow{
+		{Key: "lightsofguidance", Position: 1, Code: "BH00001", Title: "x"},
+		{Key: "messagescanada", Position: 1, Code: "SEAAAAA", Title: "x"},
+		{Key: "unrestrainedasthewind", Position: 1, Code: "WNYCUAW", Title: "x"},
+		{Key: "uhj20130724", Position: 1, Code: "UHASSSO", Title: "x"},
+		{Key: "bahaiprayersselection", Position: 1, Code: "", Title: "x"},
+	}
+	works := []docAlignmentWork{
+		{WorkKey: "lights_of_guidance", Blocks: 3463, Joined: 3040},
+		{WorkKey: "messages_to_canada", Blocks: 3322, Joined: 3322},
+		{WorkKey: "unrestrained_as_the_wind", Blocks: 877, Joined: 877},
+		{WorkKey: "uhj_msg_20130724_001", Blocks: 15, Joined: 15},
+		{WorkKey: "bahai_prayers_a_selection_of_prayers_revealed_by_bahaulla_b93e9c", Blocks: 983, Joined: 3},
+	}
+	docs := buildDocuments(colls, nil, works, nil, nil)
+	if len(docs) != 5 {
+		t.Fatalf("docs=%d want 5, alias duplicates not merged: %+v", len(docs), docs)
+	}
+	byKey := map[string]Document{}
+	for _, d := range docs {
+		byKey[d.Key] = d
+		if d.TitleDerived {
+			t.Errorf("%s title derived (%q), want sourced title", d.Key, d.Title)
+		}
+	}
+	if d := byKey["lightsofguidance"]; d.Blocks != 3463 || d.Coded != 1 || d.Title != "Lights of Guidance" {
+		t.Errorf("lights merged wrong: %+v", d)
+	}
+	if d := byKey["messagescanada"]; d.Blocks != 3322 || d.Coded != 1 {
+		t.Errorf("canada merged wrong: %+v", d)
+	}
+	if d := byKey["uhj20130724"]; d.Blocks != 15 || d.Coded != 1 {
+		t.Errorf("uhj letter merged wrong: %+v", d)
+	}
+	if d := byKey["bahaiprayersselection"]; d.Blocks != 983 {
+		t.Errorf("prayers selection merged wrong: %+v", d)
+	}
+}
+
 func TestInferDocGroupMajority(t *testing.T) {
 	if g := inferDocGroup([]string{"SEAAAAA", "SEBBBBB", "BH00001", "XXEDTAA"}); g != "SE" {
 		t.Errorf("majority SE: got %s", g)

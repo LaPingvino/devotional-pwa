@@ -2664,6 +2664,7 @@ var docWorkAliases = map[string]string{
 	"excerpts_from_the_writings_of_the_guardian_on_the_bahai_life": "guardianbahailife",
 	"family_life":                                                  "familylife",
 	"family_life_2008":                                             "familylife2008",
+	"foundations-of-world-unity":                                   "foundationsworldunity",
 	"fire_and_light":                                               "fireandlight",
 	"framework_for_action":                                         "frameworkaction",
 	"gems-of-divine-mysteries":                                     "gems",
@@ -2695,49 +2696,177 @@ var docWorkAliases = map[string]string{
 	"twelve-table-talks":                                           "twelvetalks",
 	"uhj_msg_20020401_001":                                         "uhj20020401",
 	"will-and-testament-abdul-baha":                                "wt",
+	"abdul_baha_in_london":                                         "london",
+	"additional-tablets-bahaullah":                                 "additionaltablets",
+	"additional_tablets_extracts_talks_abdul_baha":                 "additionaltabletsextractstalks",
+	"advent_of_divine_justice":                                     "adventdivinejustice",
+	"aqdas_place_in_bahai_literature":                              "aqdasplace",
+	"bahai_prayers_a_selection_of_prayers_revealed_by_bahaulla_b93e9c": "bahaiprayersselection",
+	"bahai_prayers_and_tablets_for_children":                           "prayerstabletschildren",
+	"bahai_world_faith_abdul_baha":                                     "bahaiworldfaith",
+	"bahaullah_and_the_new_era":                                        "newera",
+	"christs_promise_fulfilled":                                        "christspromise",
+	"give_me_thy_grace_to_serve_thy_loved_ones":                        "givemethygrace",
+	"huququllah_right_of_god":                                          "huquqright",
+	"importance_obligatory_prayer_fasting":                             "obligprayerfasting",
+	"institution_of_the_counsellors":                                   "institutioncounsellors",
+	"light_of_divine_guidance_vol1":                                    "lightdivineguidance1",
+	"light_of_divine_guidance_vol2":                                    "lightdivineguidance2",
+	"messages_to_canada":                                               "messagescanada",
+	"messages_to_the_antipodes":                                        "antipodes",
+	"messages_to_the_bahai_world":                                      "messagesbahaiworld",
+	"muhj_1986_2001":                                                   "muhj8601",
+	"muhj_2001_2022":                                                   "muhj0122",
+	"music":                                                            "musiccompilation",
+	"political_non_involvement_and_obedience_to_government":            "politicalnoninvolvement",
+	"prayer_and_devotional_life":                                       "prayerdevotionallife",
+	"preserving_bahai_marriages":                                       "preservingmarriages",
+	"promise_of_world_peace":                                           "promiseworldpeace",
+	"promised_day_is_come":                                             "promiseddaycome",
+	"promulgation_of_universal_peace":                                  "pup",
+	"prosperity_of_humankind":                                          "prosperity",
+	"ridvan_messages":                                                  "ridvan",
+	"the_bahai_faith_1844_1950":                                        "bahaifaith18441950",
+	"the_challenging_requirements_of_the_present_hour":                 "challengingrequirements",
+	"the_compilation_of_compilations_vol_1":                            "compilationofcompilations1",
+	"the_covenant_and_administration":                                  "covenantadmin",
+	"the_dawn_breakers":                                                "dawnbreakers",
+	"the_faith_of_bahaullah":                                           "faithbahaullah",
+	"the_five_year_plan_2001_2006_summary":                             "fyp0106summary",
+	"the_five_year_plan_2006_2011_messages":                            "fyp0611messages",
+	"the_five_year_plan_2011_2016_summary":                             "fyp1116summary",
+	"the_four_year_plan_1996_2000_messages":                            "fouryearplan",
+	"the_importance_of_prayer_meditation_and_the_devotional_attitude":  "prayermeditation",
+	"the_institution_of_the_mashriqul_adhkar":                          "mashriquladhkar",
+	"the_local_spiritual_assembly":                                     "localspiritualassembly",
+	"the_national_spiritual_assembly":                                  "nationalspiritualassembly",
+	"the_pattern_of_bahai_life":                                        "patternbahailife",
+	"the_power_of_divine_assistance":                                   "powerdivineassistance",
+	"the_significance_of_the_formative_age_of_our_faith":               "significanceformativeage",
+	"the_straight_path":                                                "straightpath",
+	"the_throne_of_the_inner_temple":                                   "throneinnertemple",
+	"the_worlds_of_god":                                                "worldsofgod",
+	"this_decisive_hour":                                               "decisivehour",
+	"to_set_the_world_in_order_building_and_preserving_strong_22e4b3":  "setworldorder",
+	"to_the_peoples_of_the_world":                                      "peoplesworld",
+	"turning_point_for_all_nations":                                    "turningnations",
+	"women_compilation":                                                "women",
+	"world_order_of_bahaullah":                                         "worldorderbahaullah",
 }
 
 // Sourced display titles for collection keys that have no i18n type def.
 // Anything not listed here (and without a type def) gets a humanized key,
 // flagged title_derived so the gap stays visible in the data.
 var docTitles = map[string]string{
-	"additional-tablets-bahaullah": "Additional Tablets and Extracts from Tablets Revealed by Bahá'u'lláh",
-	"arohanui":                     "Arohanui",
-	"bahaiadmin":                   "Bahá'í Administration",
-	"bahaifunds":                   "Bahá'í Funds and Contributions",
-	"bahaimeetings":                "Bahá'í Meetings",
-	"centuryoflight":               "Century of Light",
-	"citadelfaith":                 "Citadel of Faith",
-	"conservation":                 "Conservation of the Earth's Resources",
-	"consultationcompilation":      "Consultation: A Compilation",
-	"consultationkolstoe":          "Consultation (Kolstoe)",
-	"dawnofanewday":                "Dawn of a New Day",
-	"directivesfromtheguardian":    "Directives from the Guardian",
-	"divorce":                      "Divorce",
-	"education":                    "Compilation on Bahá'í Education",
-	"excellenceinallthings":        "Excellence in All Things",
-	"familylife":                   "Family Life",
-	"familylife2008":               "Family Life (2008)",
-	"fireandlight":                 "Fire and Light",
-	"foundations-of-world-unity":   "Foundations of World Unity",
-	"frameworkaction":              "Framework for Action",
-	"guardianbahailife":            "Excerpts from the Writings of the Guardian on the Bahá'í Life",
-	"hague":                        "Tablets to The Hague",
-	"highendeavours":               "High Endeavours: Messages to Alaska",
-	"huquqcodif":                   "Codification of the Law of Ḥuqúqu'lláh",
-	"issuesstudy":                  "Issues Related to the Study of the Bahá'í Faith",
-	"lanz":                         "Letters from the Guardian to Australia and New Zealand",
-	"lights_of_guidance":           "Lights of Guidance",
-	"livingthelife":                "Living the Life",
-	"muhj6386":                     "Messages from the Universal House of Justice 1963–1986",
-	"jwta":                         "Japan Will Turn Ablaze",
-	"marriagefamily":               "Bahá'í Marriage and Family Life",
-	"proclamation":                 "Proclamation of Bahá'u'lláh",
-	"tababbas":                     "Tablets of 'Abdu'l-Bahá 'Abbás",
-	"tablet-to-dr-auguste-forel":   "Tablet to Dr Auguste Forel",
-	"twelvetalks":                  "Twelve Table Talks",
-	"uhj20020401":                  "Letter to the World's Religious Leaders (2002)",
-	"worldsurvey":                  "A World Survey: The Bahá'í Faith 1844–1944",
+	"additional-tablets-bahaullah":   "Additional Tablets and Extracts from Tablets Revealed by Bahá'u'lláh",
+	"arohanui":                       "Arohanui",
+	"bahaiadmin":                     "Bahá'í Administration",
+	"bahaifunds":                     "Bahá'í Funds and Contributions",
+	"bahaimeetings":                  "Bahá'í Meetings",
+	"centuryoflight":                 "Century of Light",
+	"citadelfaith":                   "Citadel of Faith",
+	"conservation":                   "Conservation of the Earth's Resources",
+	"consultationcompilation":        "Consultation: A Compilation",
+	"consultationkolstoe":            "Consultation (Kolstoe)",
+	"dawnofanewday":                  "Dawn of a New Day",
+	"directivesfromtheguardian":      "Directives from the Guardian",
+	"divorce":                        "Divorce",
+	"education":                      "Compilation on Bahá'í Education",
+	"excellenceinallthings":          "Excellence in All Things",
+	"familylife":                     "Family Life",
+	"familylife2008":                 "Family Life (2008)",
+	"fireandlight":                   "Fire and Light",
+	"foundationsworldunity":          "Foundations of World Unity",
+	"frameworkaction":                "Framework for Action",
+	"guardianbahailife":              "Excerpts from the Writings of the Guardian on the Bahá'í Life",
+	"hague":                          "Tablets to The Hague",
+	"highendeavours":                 "High Endeavours: Messages to Alaska",
+	"huquqcodif":                     "Codification of the Law of Ḥuqúqu'lláh",
+	"issuesstudy":                    "Issues Related to the Study of the Bahá'í Faith",
+	"lanz":                           "Letters from the Guardian to Australia and New Zealand",
+	"livingthelife":                  "Living the Life",
+	"muhj6386":                       "Messages from the Universal House of Justice 1963–1986",
+	"jwta":                           "Japan Will Turn Ablaze",
+	"marriagefamily":                 "Bahá'í Marriage and Family Life",
+	"proclamation":                   "Proclamation of Bahá'u'lláh",
+	"tababbas":                       "Tablets of 'Abdu'l-Bahá 'Abbás",
+	"tablet-to-dr-auguste-forel":     "Tablet to Dr Auguste Forel",
+	"twelvetalks":                    "Twelve Table Talks",
+	"uhj20020401":                    "Letter to the World's Religious Leaders (2002)",
+	"worldsurvey":                    "A World Survey: The Bahá'í Faith 1844–1944",
+	"additionaltablets":              "Additional Tablets and Extracts from Tablets Revealed by Bahá'u'lláh",
+	"additionaltabletsextractstalks": "Additional Tablets, Extracts and Talks of ‘Abdu’l-Bahá",
+	"adventdivinejustice":            "The Advent of Divine Justice",
+	"americasspiritualmission":       "America's Spiritual Mission",
+	"antipodes":                      "Messages to the Antipodes",
+	"aqdasplace":                     "The Kitáb-i-Aqdas: Its Place in Bahá'í Literature",
+	"bahaifaith18441950":             "The Bahá'í Faith 1844–1950",
+	"bahaiprayersselection":          "Bahá'í Prayers: A Selection",
+	"bahaiworldfaith":                "Bahá'í World Faith",
+	"bahiyyihkhanum":                 "Bahíyyih Khánum",
+	"challengingrequirements":        "The Challenging Requirements of the Present Hour",
+	"christspromise":                 "Christ's Promise Fulfilled",
+	"compilationofcompilations1":     "Compilation of Compilations, vol. 1",
+	"covenantadmin":                  "The Covenant and Administration",
+	"decisivehour":                   "This Decisive Hour",
+	"faithbahaullah":                 "The Faith of Bahá'u'lláh",
+	"fouryearplan":                   "Four Year Plan 1996–2000: Messages",
+	"fyp0106summary":                 "Five Year Plan 2001–2006: Summary",
+	"fyp0611messages":                "Five Year Plan 2006–2011: Messages",
+	"fyp1116summary":                 "Five Year Plan 2011–2016: Summary",
+	"givemethygrace":                 "Give Me Thy Grace to Serve Thy Loved Ones",
+	"huquqright":                     "Ḥuqúqu'lláh — The Right of God",
+	"institutioncounsellors":         "The Institution of the Counsellors",
+	"lightdivineguidance1":           "Light of Divine Guidance, vol. 1",
+	"lightdivineguidance2":           "Light of Divine Guidance, vol. 2",
+	"lightsofguidance":               "Lights of Guidance",
+	"localspiritualassembly":         "The Local Spiritual Assembly",
+	"london":                         "‘Abdu’l-Bahá in London",
+	"mashriquladhkar":                "The Institution of the Mashriqul-Adhkár",
+	"messagesbahaiworld":             "Messages to the Bahá'í World",
+	"messagescanada":                 "Messages to Canada",
+	"muhj0122":                       "Messages from the Universal House of Justice 2001–2022",
+	"muhj8601":                       "Messages from the Universal House of Justice 1986–2001",
+	"musiccompilation":               "Music",
+	"nationalspiritualassembly":      "The National Spiritual Assembly",
+	"newera":                         "Bahá'u'lláh and the New Era",
+	"obligprayerfasting":             "The Importance of Obligatory Prayer and Fasting",
+	"onecommonfaith":                 "One Common Faith",
+	"patternbahailife":               "The Pattern of Bahá'í Life",
+	"peace":                          "Peace",
+	"peaceadivinecreation":           "Peace: A Divine Creation",
+	"peoplesworld":                   "To the Peoples of the World",
+	"politicalnoninvolvement":        "Political Non-Involvement and Obedience to Government",
+	"powerdivineassistance":          "The Power of Divine Assistance",
+	"prayerdevotionallife":           "Prayer and Devotional Life",
+	"prayermeditation":               "The Importance of Prayer, Meditation and the Devotional Attitude",
+	"prayerstabletschildren":         "Bahá'í Prayers and Tablets for Children",
+	"preservingmarriages":            "Preserving Bahá'í Marriages",
+	"promiseddaycome":                "The Promised Day Is Come",
+	"promiseworldpeace":              "The Promise of World Peace",
+	"prosperity":                     "The Prosperity of Humankind",
+	"pup":                            "The Promulgation of Universal Peace",
+	"ridvan":                         "Riḍván Messages",
+	"scholarship":                    "Scholarship",
+	"setworldorder":                  "To Set the World in Order",
+	"sevenyearplan":                  "Seven Year Plan",
+	"significanceformativeage":       "The Significance of the Formative Age of Our Faith",
+	"socialaction":                   "Social Action",
+	"straightpath":                   "The Straight Path",
+	"thecovenant":                    "The Covenant",
+	"throneinnertemple":              "The Throne of the Inner Temple",
+	"traininginstitutes":             "Training Institutes",
+	"trustworthiness":                "Trustworthiness",
+	"turningnations":                 "Turning Point for All Nations",
+	"turningpoint":                   "Turning Point",
+	"unfoldingdestiny":               "Unfolding Destiny",
+	"unrestrainedasthewind":          "Unrestrained as the Wind",
+	"visitingbahaiholyplaces":        "Visiting Bahá'í Holy Places",
+	"wellspringofguidance":           "Wellspring of Guidance",
+	"whatitmeanstobeabahaiyouth":     "What It Means to Be a Bahá'í Youth",
+	"women":                          "Women",
+	"worldorderbahaullah":            "The World Order of Bahá'u'lláh",
+	"worldsofgod":                    "The Worlds of God",
 }
 
 // Sourced author/group overrides for works whose author is known but
@@ -2750,7 +2879,7 @@ var docTitles = map[string]string{
 var docGroupOverrides = map[string]string{
 	"tababbas":                     "AB", // Tablets of 'Abdu'l-Bahá 'Abbás; 793 constituents NULL
 	"additional-tablets-bahaullah": "BH", // revealed by Bahá'u'lláh, spine-only
-	"foundations-of-world-unity":   "AB", // 'Abdu'l-Bahá talks (PUP constituents)
+	"foundationsworldunity":        "AB", // 'Abdu'l-Bahá talks (PUP constituents)
 	"worldsurvey":                  "SE", // Shoghi Effendi, 1944
 	"bahaifunds":                   "SE", // extracts all Shoghi Effendi letters 1923-1957
 	"consultationkolstoe":          "W",  // John E. Kolstoe, authored book
@@ -2892,12 +3021,38 @@ func buildDocuments(colls []docCollectionRow, types []WritingTypeDef, works []do
 		})
 	}
 
-	// Alignment works merge onto their canonical document.
+	// Alignment works merge onto their canonical document. Resolution:
+	// explicit alias, then uhj_msg_<date>_<n> -> uhj<date> collection,
+	// then separator-insensitive match against an existing document key
+	// (lights_of_guidance = lightsofguidance). Without the last two the
+	// same work showed twice in the index (live, 2026-12-25).
+	normKey := func(s string) string {
+		var b strings.Builder
+		for _, r := range strings.ToLower(s) {
+			if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
+				b.WriteRune(r)
+			}
+		}
+		return b.String()
+	}
+	byNorm := map[string]string{}
+	for k := range docs {
+		if _, dup := byNorm[normKey(k)]; !dup {
+			byNorm[normKey(k)] = k
+		}
+	}
+	uhjMsg := regexp.MustCompile(`^uhj_msg_(\d{8})_\d+$`)
 	workCodes := map[string][]string{}
 	for _, w := range works {
 		key := w.WorkKey
 		if alias, ok := docWorkAliases[key]; ok {
 			key = alias
+		} else if m := uhjMsg.FindStringSubmatch(key); m != nil {
+			if _, ok := docs["uhj"+m[1]]; ok {
+				key = "uhj" + m[1]
+			}
+		} else if canon, ok := byNorm[normKey(key)]; ok {
+			key = canon
 		}
 		d := get(key)
 		d.Blocks += w.Blocks
@@ -2921,6 +3076,16 @@ func buildDocuments(colls []docCollectionRow, types []WritingTypeDef, works []do
 		if d.Title == "" {
 			if t, ok := docTitles[d.Key]; ok {
 				d.Title = t
+			} else if m := regexp.MustCompile(`^uhj(?:_msg_)?(\d{4})(\d{2})(\d{2})(?:_\d+)?$`).FindStringSubmatch(d.Key); m != nil {
+				months := []string{"", "January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"}
+				day, _ := strconv.Atoi(m[3])
+				mon, _ := strconv.Atoi(m[2])
+				if mon >= 1 && mon <= 12 {
+					d.Title = fmt.Sprintf("UHJ letter, %d %s %s", day, months[mon], m[1])
+				} else {
+					d.Title = humanizeDocKey(d.Key)
+					d.TitleDerived = true
+				}
 			} else {
 				d.Title = humanizeDocKey(d.Key)
 				d.TitleDerived = true
