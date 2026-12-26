@@ -1,6 +1,7 @@
 {{ partial "head.html" (dict "Title" .Title "Lang" "en") }}
 {{ $doc := .Params.doc }}
 <div class="main-content">
+<script>if(/[?&](chips=1|filter=)/.test(location.search))document.body.classList.add('show-doc-chips');</script>
   {{ $groupLabels := dict "BB" "The Báb" "BH" "Bahá'u'lláh" "AB" "'Abdu'l-Bahá" "SE" "Shoghi Effendi" "UH" "Universal House of Justice" "W" "Other authors" "compilation" "Compilations" }}
   <nav class="doc-crumbs" aria-label="Breadcrumb">
     <a class="doc-back" href="/documents/" data-i18n="nav_writings">Writings</a>
@@ -72,7 +73,8 @@
 </div>
 
 <style>
-.doc-badge { display:inline-block; padding:.05rem .45rem; border-radius:999px; font-size:.72rem; font-weight:700; border:1px solid; }
+.doc-badge { display:none; }
+body.show-doc-chips .doc-badge { display:inline-block; padding:.05rem .45rem; border-radius:999px; font-size:.72rem; font-weight:700; border:1px solid; }
 .doc-badge-held { color:#1a5fb4; border-color:#1a5fb4; }
 .doc-badge-identity { color:#b45f06; border-color:#b45f06; border-style:dashed; }
 .doc-constituents { list-style:none; padding:0; margin:0; }
