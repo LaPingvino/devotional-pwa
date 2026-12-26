@@ -20,7 +20,18 @@
     {{ if $doc.langs }}· languages: {{ delimit $doc.langs " · " }}{{ end }}
   </p>
 
+  <section class="doc-reading" aria-label="Reading view">
+    <h2>Reading view</h2>
+    <p class="doc-reading-note">Spine order; joined blocks show held text
+      with their code. <span class="doc-stripes-key">▦ striped</span> blocks
+      are not yet coded — shown as placeholders, never hidden.</p>
+    <div id="reading-view" data-key="{{ $doc.key }}">
+      <p class="doc-reading-loading">Loading reading view…</p>
+    </div>
+  </section>
+
   {{ if $doc.constituents }}
+  <h2>Constituents</h2>
   <div class="lang-controls">
     <input type="search" id="constituent-search"
            placeholder="Filter constituents by title or code…"
@@ -79,6 +90,21 @@
 .doc-constituent { scroll-margin-top:4.5rem; }
 .doc-docnav { display:flex; gap:1rem; flex-wrap:wrap; justify-content:space-between; margin:1.2rem 0; font-size:.9rem; }
 .doc-clangs { font-size:.78rem; color:var(--text-secondary); }
+/* Reading view: blue = joined/held, orange dashed + ▦ label = striped.
+   Meaning is never colour alone (labels + pattern). */
+.doc-reading-note { color:var(--text-secondary); font-size:.88rem; }
+.doc-stripes-key { color:#b45f06; font-weight:700; }
+.reading-section { font-size:1.15rem; margin:1.6rem 0 .6rem; text-transform:capitalize; }
+.reading-entry { border-left:3px solid #1a5fb4; padding:.2rem 0 .2rem .9rem; margin:0 0 1.1rem; max-width:720px; }
+.reading-entry.striped { border-left:3px dashed #b45f06;
+  background:repeating-linear-gradient(45deg, transparent 0 10px, rgba(180,95,6,.07) 10px 20px); }
+.reading-meta { font-size:.78rem; color:var(--text-secondary); margin-bottom:.3rem; display:flex; gap:.6rem; flex-wrap:wrap; }
+.reading-code { font-family:monospace; }
+.reading-striped-label { color:#b45f06; font-weight:700; }
+.reading-blockid { font-family:monospace; font-size:.72rem; word-break:break-all; }
+.reading-text { line-height:1.8; }
+.reading-text p { margin-bottom:.8rem; }
+.reading-unheld { font-style:italic; color:var(--text-secondary); }
 </style>
 
 <script>
@@ -92,6 +118,44 @@
     document.querySelectorAll('.doc-back-group').forEach(function(a) {
       a.href = a.pathname + suffix + a.hash;
     });
+  }
+  // Reading view: /data/reading/<key>.json (gen_hugo_data.go). Held text
+  // is site data (same trust as writings reader); codes/titles escaped.
+  var rv = document.getElementById('reading-view');
+  if (rv) {
+    var esc = function(s) { var d = document.createElement('div'); d.textContent = s || ''; return d.innerHTML; };
+    fetch('/data/reading/' + encodeURIComponent(rv.dataset.key) + '.json')
+      .then(function(r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function(view) {
+        var html = '', lastSection = null;
+        view.entries.forEach(function(e) {
+          if (e.section && e.section !== lastSection) {
+            lastSection = e.section;
+            html += '<h3 class="reading-section">' + esc(e.section.replace(/_/g, ' ')) + '</h3>';
+          }
+          html += '<article class="reading-entry' + (e.striped ? ' striped' : '') + '">';
+          html += '<div class="reading-meta">';
+          if (e.striped) {
+            html += '<span class="reading-striped-label">▦ not yet coded</span>';
+            html += '<span>' + e.blocks + (e.blocks === 1 ? ' block' : ' blocks') + '</span>';
+            if (e.first_block) html += '<span class="reading-blockid">' + esc(e.first_block) +
+              (e.last_block && e.last_block !== e.first_block ? ' … ' + esc(e.last_block) : '') + '</span>';
+          } else {
+            var base = e.code.split(':')[0].substring(0, 7);
+            html += '<a class="reading-code" dir="ltr" href="/phelps/' + esc(base.toLowerCase()) + '/">' + esc(e.code) + '</a>';
+            html += '<span>' + e.blocks + (e.blocks === 1 ? ' block' : ' blocks') + '</span>';
+          }
+          if (e.title) html += '<span>' + esc(e.title) + '</span>';
+          html += '</div>';
+          if (e.text) html += '<div class="reading-text">' + e.text + '</div>';
+          else if (!e.striped) html += '<p class="reading-unheld">Coded; text not held yet.</p>';
+          html += '</article>';
+        });
+        rv.innerHTML = html || '<p class="reading-unheld">No reading entries yet.</p>';
+      })
+      .catch(function() {
+        rv.innerHTML = '<p class="reading-unheld">Reading view unavailable for this document yet.</p>';
+      });
   }
   var search = document.getElementById('constituent-search');
   if (!search) return;

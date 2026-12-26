@@ -3233,6 +3233,195 @@ func generateDocuments(dataDir, staticDir string) {
 		}
 	}
 	log.Printf("  %d documents (%d identity-only)", len(docs), identityOnly)
+	generateReadingViews(staticDir, docs)
+}
+
+// ---- Reading view ----------------------------------------------------------
+//
+// Every document deserves a reading view (Joop, 2026-12-26): spine blocks
+// in order, joined blocks show held English text with their code, striped
+// (NULL) blocks show as labelled placeholders — the coding made legible,
+// gaps included. Identity-only documents read as their constituents.
+// Held text only: never spine-preview text, never invented text; a joined
+// block whose text is not held keeps its code and says so in the template.
+//
+// Order note: passage_alignment carries no spine ordinal in Dolt, so
+// blocks order by section, then numeric block suffix (p/par/entry), then
+// anchor. Within a section that is paragraph order; section order is
+// alphabetical until Dolt gains a work_sequence column.
+
+type readingBlock struct {
+	BlockID string
+	Code    string // empty = striped
+}
+
+type ReadingEntry struct {
+	Section    string `json:"section,omitempty"`
+	Code       string `json:"code,omitempty"`
+	Title      string `json:"title,omitempty"`
+	Blocks     int    `json:"blocks"`
+	FirstBlock string `json:"first_block,omitempty"`
+	LastBlock  string `json:"last_block,omitempty"`
+	Striped    bool   `json:"striped,omitempty"`
+	Text       string `json:"text,omitempty"` // held en text; empty = not held
+}
+
+type ReadingView struct {
+	Key     string         `json:"key"`
+	Title   string         `json:"title"`
+	Entries []ReadingEntry `json:"entries"`
+}
+
+func readingSection(blockID string) string {
+	parts := strings.Split(blockID, ":")
+	if len(parts) >= 4 {
+		return parts[1]
+	}
+	return ""
+}
+
+func readingBlockLess(a, b string) bool {
+	sa, sb := readingSection(a), readingSection(b)
+	if sa != sb {
+		return sa < sb
+	}
+	pa, pb := strings.Split(a, ":"), strings.Split(b, ":")
+	na, ea := strconv.ParseFloat(pa[len(pa)-1], 64)
+	nb, eb := strconv.ParseFloat(pb[len(pb)-1], 64)
+	if ea == nil && eb == nil && na != nb {
+		return na < nb
+	}
+	return a < b
+}
+
+// buildReadingEntries groups consecutive same-code (or striped) blocks in
+// one section into one entry; held text shows once per entry, not per block.
+func buildReadingEntries(blocks []readingBlock, texts map[string]string) []ReadingEntry {
+	sorted := append([]readingBlock{}, blocks...)
+	sort.SliceStable(sorted, func(i, j int) bool {
+		return readingBlockLess(sorted[i].BlockID, sorted[j].BlockID)
+	})
+	var entries []ReadingEntry
+	for _, b := range sorted {
+		sec := readingSection(b.BlockID)
+		if n := len(entries); n > 0 && entries[n-1].Section == sec && entries[n-1].Code == b.Code {
+			entries[n-1].Blocks++
+			entries[n-1].LastBlock = b.BlockID
+			continue
+		}
+		entries = append(entries, ReadingEntry{
+			Section: sec, Code: b.Code, Blocks: 1,
+			FirstBlock: b.BlockID, LastBlock: b.BlockID,
+			Striped: b.Code == "", Text: texts[b.Code],
+		})
+	}
+	return entries
+}
+
+// buildReadingViews: one view per document. Alignment blocks win; else
+// constituents in position order; else one explicit identity placeholder
+// so no document renders empty.
+func buildReadingViews(docs []Document, blocksByDoc map[string][]readingBlock,
+	texts map[string]string) map[string]ReadingView {
+	views := map[string]ReadingView{}
+	for _, d := range docs {
+		v := ReadingView{Key: d.Key, Title: d.Title}
+		if blocks := blocksByDoc[d.Key]; len(blocks) > 0 {
+			v.Entries = buildReadingEntries(blocks, texts)
+		} else if len(d.Constituents) > 0 {
+			for _, c := range d.Constituents {
+				v.Entries = append(v.Entries, ReadingEntry{
+					Code: c.Code, Title: c.Title, Blocks: 1,
+					Striped: c.Code == "", Text: texts[c.Code],
+				})
+			}
+		} else {
+			v.Entries = []ReadingEntry{{Blocks: 1, Striped: true,
+				Title: "Catalogued; identification still in progress"}}
+		}
+		views[d.Key] = v
+	}
+	return views
+}
+
+func generateReadingViews(staticDir string, docs []Document) {
+	log.Println("→ reading views (every document)...")
+	docKeys := map[string]bool{}
+	byNorm := map[string]string{}
+	norm := func(s string) string {
+		var b strings.Builder
+		for _, r := range strings.ToLower(s) {
+			if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
+				b.WriteRune(r)
+			}
+		}
+		return b.String()
+	}
+	for _, d := range docs {
+		docKeys[d.Key] = true
+		if _, dup := byNorm[norm(d.Key)]; !dup {
+			byNorm[norm(d.Key)] = d.Key
+		}
+	}
+	uhjMsg := regexp.MustCompile(`^uhj_msg_(\d{8})_\d+$`)
+	docKeyFor := func(workKey string) string {
+		if alias, ok := docWorkAliases[workKey]; ok {
+			return alias
+		}
+		if m := uhjMsg.FindStringSubmatch(workKey); m != nil && docKeys["uhj"+m[1]] {
+			return "uhj" + m[1]
+		}
+		if canon, ok := byNorm[norm(workKey)]; ok {
+			return canon
+		}
+		return workKey
+	}
+
+	blocksByDoc := map[string][]readingBlock{}
+	for _, row := range doltQuery(`
+		SELECT work_key, block_id, COALESCE(phelps,'')
+		FROM passage_alignment`)[1:] {
+		if len(row) < 3 {
+			continue
+		}
+		k := docKeyFor(row[0])
+		blocksByDoc[k] = append(blocksByDoc[k], readingBlock{BlockID: row[1], Code: row[2]})
+	}
+
+	// Held English text by exact code only. A bare-code join is usually
+	// an excerpt of that work; concatenating its paragraph rows would
+	// show the whole book per excerpt (wrong, and megabytes per page).
+	// Bare entries without a whole-unit row keep code + phelps link.
+	texts := map[string]string{}
+	for _, row := range doltQuery(`
+		SELECT phelps, text FROM writings
+		WHERE language='en' AND phelps IS NOT NULL AND phelps <> ''
+		  AND text IS NOT NULL AND text <> ''`)[1:] {
+		if len(row) < 2 {
+			continue
+		}
+		if _, dup := texts[row[0]]; !dup {
+			texts[row[0]] = row[1]
+		}
+	}
+
+	views := buildReadingViews(docs, blocksByDoc, texts)
+	dir := filepath.Join(staticDir, "reading")
+	must(os.MkdirAll(dir, 0755))
+	striped, joinedText := 0, 0
+	for _, d := range docs {
+		v := views[d.Key]
+		writeJSON(filepath.Join(dir, d.Key+".json"), v)
+		for _, e := range v.Entries {
+			if e.Striped {
+				striped += e.Blocks
+			} else if e.Text != "" {
+				joinedText += e.Blocks
+			}
+		}
+	}
+	log.Printf("  %d reading views (%d striped blocks, %d joined blocks with held text)",
+		len(views), striped, joinedText)
 }
 
 func writeJSON(path string, v any) {

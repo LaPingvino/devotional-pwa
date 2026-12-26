@@ -222,3 +222,64 @@ func TestDocGroupOverrides(t *testing.T) {
 		t.Errorf("inference fallback broken: %+v", byKey["mixedcoded"])
 	}
 }
+
+// Reading view (Joop, 2026-12-26): every document gets one; joined blocks
+// show held text with code, striped blocks are labelled placeholders.
+func TestBuildReadingEntries(t *testing.T) {
+	blocks := []readingBlock{
+		{BlockID: "w:sec:p:2", Code: "SEAAAAA"},
+		{BlockID: "w:sec:p:1", Code: "SEAAAAA"},
+		{BlockID: "w:sec:p:3", Code: ""},
+		{BlockID: "w:sec:p:4", Code: ""},
+		{BlockID: "w:sec:p:5", Code: "BH00001:5"},
+		{BlockID: "w:sec:p:6", Code: "AB99999"},
+	}
+	texts := map[string]string{"SEAAAAA": "<p>held letter</p>", "BH00001:5": "<p>para five</p>"}
+	entries := buildReadingEntries(blocks, texts)
+	if len(entries) != 4 {
+		t.Fatalf("entries=%d want 4 (grouped runs): %+v", len(entries), entries)
+	}
+	if entries[0].Code != "SEAAAAA" || entries[0].Blocks != 2 || entries[0].Text != "<p>held letter</p>" || entries[0].Striped {
+		t.Errorf("joined run wrong: %+v", entries[0])
+	}
+	if !entries[1].Striped || entries[1].Blocks != 2 || entries[1].FirstBlock != "w:sec:p:3" || entries[1].LastBlock != "w:sec:p:4" {
+		t.Errorf("striped placeholder run wrong: %+v", entries[1])
+	}
+	if entries[2].Text != "<p>para five</p>" {
+		t.Errorf("colon paragraph text wrong: %+v", entries[2])
+	}
+	if entries[3].Striped || entries[3].Text != "" || entries[3].Code != "AB99999" {
+		t.Errorf("joined-but-unheld must keep code, no invented text: %+v", entries[3])
+	}
+}
+
+func TestReadingEntriesForEveryDocument(t *testing.T) {
+	docs := []Document{
+		{Key: "compilationofcompilations1", Title: "CoC1"},
+		{Key: "identityonly", Title: "Identity", IdentityOnly: true,
+			Constituents: []DocConstituent{{Position: 1, Code: "", Title: "Unidentified part"}}},
+		{Key: "aqdas", Title: "Aqdas", HasTypeDef: true},
+		{Key: "empty", Title: "Empty"},
+	}
+	blocksByDoc := map[string][]readingBlock{
+		"compilationofcompilations1": {{BlockID: "c:s:p:1", Code: ""}},
+		"aqdas":                       {{BlockID: "a:paragraphs:par:1", Code: "BH00001:1"}},
+	}
+	texts := map[string]string{"BH00001:1": "<p>aqdas one</p>"}
+	views := buildReadingViews(docs, blocksByDoc, texts)
+	if len(views) != len(docs) {
+		t.Fatalf("views=%d want one per document %d", len(views), len(docs))
+	}
+	for _, d := range docs {
+		v, ok := views[d.Key]
+		if !ok || len(v.Entries) == 0 {
+			t.Errorf("document %s has no reading view entries: %+v", d.Key, v)
+		}
+	}
+	if !views["identityonly"].Entries[0].Striped {
+		t.Errorf("identity-only uncoded constituent must be striped placeholder: %+v", views["identityonly"])
+	}
+	if views["aqdas"].Entries[0].Text != "<p>aqdas one</p>" {
+		t.Errorf("aqdas joined text missing: %+v", views["aqdas"])
+	}
+}
