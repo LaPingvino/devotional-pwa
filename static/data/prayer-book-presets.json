@@ -2,6 +2,24 @@
  "comment": "Prayer-book presets are recipes, not one per language: load one, edit its parameters (languages, grouping, original/transliteration, categories), generate. Per-language books remain language-card selections and prebuilt downloads on /prayers/. Selection fields: languages (codes or \"all\"), scriptFamily, phelpsOnly, categories, includeOrig, includeTranslit, groupBy (\"language\" | \"prayer\"), nativeHeaders (category headers in each section's own language, English fallback), officialOnly (only the official English prayer book's prayer set, in its order).",
  "presets": [
   {
+   "id": "official-en-orig-translit",
+   "label": "English + original + transliteration (official order)",
+   "download": null,
+   "selection": {
+    "languages": [
+     "en"
+    ],
+    "scriptFamily": null,
+    "phelpsOnly": null,
+    "categories": null,
+    "includeOrig": true,
+    "includeTranslit": true,
+    "groupBy": "language",
+    "nativeHeaders": false,
+    "officialOnly": true
+   }
+  },
+  {
    "id": "official-my-en-orig",
    "label": "Official English prayer book — my language + English + original",
    "download": null,
