@@ -10,6 +10,9 @@
 :root {
   --accent: #ff7954;
   --accent-dark: #d4633e;
+  --accent-soft: #fff3ef;
+  --ink: #1d4e6b;
+  --ink-soft: #eef4f8;
   --bg: #fafafa;
   --surface: #ffffff;
   --text: #212121;
@@ -26,6 +29,135 @@ body {
   background: var(--bg);
   color: var(--text);
   line-height: 1.6;
+}
+
+/* ── Baseline buttons & form controls ───────────────────
+   A bare <button> (or button-like input/link) must look right
+   with no class at all, so new UI is presentable before any
+   component CSS catches up. Component classes override only
+   what is special about them. Colours come from the variables
+   above, so a future dark scheme only redefines those. */
+button,
+input[type="button"],
+input[type="submit"],
+input[type="reset"],
+[role="button"],
+a.btn {
+  font: inherit;
+  font-size: .92rem;
+  line-height: 1.35;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .4rem;
+  padding: .42rem .85rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  cursor: pointer;
+  text-decoration: none;
+  -webkit-appearance: none;
+  appearance: none;
+  transition: border-color .15s, color .15s, background .15s;
+}
+button:hover:not(:disabled),
+input[type="button"]:hover:not(:disabled),
+input[type="submit"]:hover:not(:disabled),
+input[type="reset"]:hover:not(:disabled),
+[role="button"]:hover,
+a.btn:hover {
+  border-color: var(--accent);
+  color: var(--accent-dark);
+}
+button:active:not(:disabled),
+input[type="button"]:active:not(:disabled),
+input[type="submit"]:active:not(:disabled),
+input[type="reset"]:active:not(:disabled),
+[role="button"]:active,
+a.btn:active {
+  background: var(--accent-soft);
+}
+button:focus-visible,
+input[type="button"]:focus-visible,
+input[type="submit"]:focus-visible,
+input[type="reset"]:focus-visible,
+[role="button"]:focus-visible,
+a.btn:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 2px;
+}
+button:disabled,
+input[type="button"]:disabled,
+input[type="submit"]:disabled,
+input[type="reset"]:disabled {
+  opacity: .55;
+  cursor: not-allowed;
+}
+button[hidden],
+input[type="button"][hidden],
+[role="button"][hidden] { display: none; }
+
+/* Button variants: the only classes new UI should need. */
+.btn-primary {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+  padding: .5rem 1rem;
+}
+.btn-primary:hover:not(:disabled) {
+  background: var(--ink);
+  border-color: var(--ink);
+  color: #fff;
+  filter: brightness(1.15);
+}
+.btn-primary:active:not(:disabled) { background: var(--ink); filter: brightness(.92); }
+.btn-accent {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: #fff;
+  padding: .5rem 1rem;
+}
+.btn-accent:hover:not(:disabled) {
+  background: var(--accent-dark);
+  border-color: var(--accent-dark);
+  color: #fff;
+}
+.btn-accent:active:not(:disabled) { background: var(--accent-dark); }
+.btn-small { padding: .2rem .6rem; font-size: .82rem; border-radius: 4px; }
+
+/* Fixed-size circular icon buttons: baseline padding would
+   squeeze the glyph, so they keep none. */
+.btn-add-devotional,
+.btn-expand,
+.btn-refresh,
+.abha-btn { padding: 0; }
+
+/* Bare form controls match the buttons next to them. */
+select,
+textarea,
+input[type="text"],
+input[type="search"],
+input[type="number"],
+input[type="email"],
+input[type="url"] {
+  font: inherit;
+  font-size: .92rem;
+  color: var(--text);
+  background: var(--surface);
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  padding: .42rem .6rem;
+}
+select:focus-visible,
+textarea:focus-visible,
+input[type="text"]:focus-visible,
+input[type="search"]:focus-visible,
+input[type="number"]:focus-visible,
+input[type="email"]:focus-visible,
+input[type="url"]:focus-visible {
+  outline: 2px solid var(--ink);
+  outline-offset: 1px;
 }
 
 /* ── Navigation ─────────────────────────────────────── */
