@@ -34,9 +34,14 @@
 
   <div style="margin-bottom:1.5rem;">
     <span style="color:var(--text-secondary);font-size:.85rem;" data-i18n="prayers_download_all">Download all languages:</span>
-    <a href="/downloads/prayers_all_latin.pdf" class="dl-link" download data-i18n="prayers_latin_pdf">Latin &amp; European — PDF</a>
-    <a href="/downloads/prayers_all_other.pdf" class="dl-link" download style="margin-left:.4rem;" data-i18n="prayers_other_pdf">Asian &amp; Other — PDF</a>
+    <a href="/downloads/prayers_all.pdf.manifest.json" class="dl-link" data-split-download="/downloads/prayers_all.pdf.manifest.json" data-i18n="prayers_all_pdf">All — PDF</a>
     <a href="/downloads/prayers_all.epub" class="dl-link" download style="margin-left:.4rem;" data-i18n="prayers_all_epub">All — EPUB</a>
+    <span data-split-status style="font-size:.85rem;color:var(--text-secondary);margin-left:.4rem;"></span>
+    <details style="font-size:.85rem;color:var(--text-secondary);margin-top:.3rem;">
+      <summary>The all-languages PDF is stored in parts and joined in your browser when you download it. Without JavaScript, fetch the parts and join them in order:</summary>
+      <span data-split-parts><a href="/downloads/prayers_all.pdf.manifest.json">part list (manifest)</a></span>
+    </details>
+    <script src="/js/split-download.js" defer></script>
     <a href="/downloads/prayers_sop.pdf" class="dl-link" download style="margin-left:.4rem;" data-i18n="prayers_sop_pdf">Short Obligatory Prayer (all languages) — PDF</a>
     <a href="/downloads/prayers_sop.epub" class="dl-link" download style="margin-left:.4rem;" data-i18n="prayers_sop_epub">Short Obligatory Prayer — EPUB</a>
   </div>

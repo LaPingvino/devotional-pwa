@@ -71,6 +71,14 @@ self.addEventListener('fetch', function(e) {
 
   var path = url.pathname;
 
+  // Split-download parts + manifest: cache-first, so a merged book
+  // fetched once can be reassembled offline. Never in the shell:
+  // only cached when the user actually downloads.
+  if (path.startsWith('/downloads/') && (path.includes('.part') || path.endsWith('.manifest.json'))) {
+    e.respondWith(cacheFirst(e.request, DATA_CACHE));
+    return;
+  }
+
   // Data JSONs (prayers, writings, languages): stale-while-revalidate
   if (path.startsWith('/data/') && path.endsWith('.json')) {
     e.respondWith(staleWhileRevalidate(e.request, DATA_CACHE));

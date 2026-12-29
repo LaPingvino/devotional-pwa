@@ -7,6 +7,7 @@ require github.com/phpdave11/gofpdf v1.4.2
 require (
 	github.com/BurntSushi/toml v1.5.0 // indirect
 	github.com/LaPingvino/inqwire v0.12.0 // indirect
+	github.com/LaPingvino/tompouce v0.14.0 // indirect
 	github.com/disintegration/imaging v1.6.2 // indirect
 	github.com/flopp/go-findfont v0.1.0 // indirect
 	github.com/fogleman/gg v1.3.0 // indirect
@@ -26,7 +27,7 @@ require (
 
 require (
 	filippo.io/edwards25519 v1.1.0 // indirect
-	github.com/LaPingvino/inquire v0.25.1-0.20261229151636-d81b8197c377
+	github.com/LaPingvino/inquire v0.25.1-0.20261229190608-cbe718fd69aa
 	github.com/go-sql-driver/mysql v1.9.3
 )
 

@@ -9,9 +9,12 @@
 // pinned by InQuire's epub/kindle_test.go.
 //
 // Output filenames are exactly gen_pdf.go's, so download links do not
-// break: prayers_<lang>.pdf/.epub per language, prayers_all_latin.pdf,
-// prayers_all_other.pdf, prayers_all.epub combined, prayers_sop.pdf/.epub
-// for --phelps-only.
+// break: prayers_<lang>.pdf/.epub per language, prayers_all.pdf/.epub
+// combined (the fully merged all-languages volume), prayers_sop.pdf/.epub
+// for --phelps-only. A PDF over the split threshold is stored as byte
+// parts plus a manifest (prayers_all.pdf.part1, …, .manifest.json) and
+// recombined in the browser on download: Cloudflare Pages caps a file
+// at 25 MiB and the merged volume is far past it.
 //
 // Usage:
 //
@@ -24,6 +27,9 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
+	"encoding/hex"
+	"encoding/json"
 	"encoding/csv"
 	"flag"
 	"fmt"
@@ -35,6 +41,7 @@ import (
 	"os/exec"
 	"path/filepath"
 	"runtime"
+	"io"
 	"sort"
 	"strings"
 	"sync"
@@ -43,6 +50,7 @@ import (
 	"github.com/LaPingvino/inquire/bundle"
 	"github.com/LaPingvino/inquire/epub"
 	"github.com/LaPingvino/inquire/render"
+	"github.com/LaPingvino/inquire/typeset"
 )
 
 // ── Data ────────────────────────────────────────────────────────────────────
@@ -172,8 +180,8 @@ var rtlLangs = map[string]bool{
 	"tuk": true, "pan-b": true, "raj-b": true, "dv": true,
 }
 
-// nonLatinScript: the combined volumes' split, as gen_pdf.go had it
-// (keeps each PDF under Cloudflare Pages' 25 MiB per-file limit).
+// nonLatinScript: gen_pdf.go's old combined-volume split, kept for
+// the picker presets (latin/other selections) in static/data.
 var nonLatinScript = map[string]bool{
 	"ar": true, "fa": true, "ur": true, "ug": true, "kas": true,
 	"snd": true, "pus": true, "ckb": true, "bal": true, "brh": true,
@@ -584,11 +592,198 @@ func inPolygon(x, y float64, pts [][2]float64) bool {
 	return inside
 }
 
+// ── Fonts ───────────────────────────────────────────────────────────────────
+
+// InQuire core embeds no font: the host registers its faces. Ours are
+// Noto Serif for Latin text and a Noto face per script, from --font-dir
+// (the repo carries Serif + Naskh; cloudflare-build.sh downloads the
+// rest). A missing mapped face is fatal, naming the file: a book that
+// cannot print its script must fail loud, never ship tofu.
+var scriptFontFiles = map[string]string{
+	"Arab": "NotoNaskhArabic-Regular.ttf",
+	"Deva": "NotoSerifDevanagari-Regular.ttf",
+	"Beng": "NotoSerifBengali-Regular.ttf",
+	"Taml": "NotoSerifTamil-Regular.ttf",
+	"Telu": "NotoSerifTelugu-Regular.ttf",
+	"Mlym": "NotoSerifMalayalam-Regular.ttf",
+	"Knda": "NotoSerifKannada-Regular.ttf",
+	"Gujr": "NotoSerifGujarati-Regular.ttf",
+	"Guru": "NotoSerifGurmukhi-Regular.ttf",
+	"Hebr": "NotoSerifHebrew-Regular.ttf",
+	"Ethi": "NotoSerifEthiopic-Regular.ttf",
+	"Armn": "NotoSerifArmenian-Regular.ttf",
+	"Thai": "NotoSerifThai-Regular.ttf",
+	"Laoo": "NotoSerifLao-Regular.ttf",
+	"Khmr": "NotoSerifKhmer-Regular.ttf",
+	"Sinh": "NotoSerifSinhala-Regular.ttf",
+	"Orya": "NotoSerifOriya-Regular.ttf",
+	"Tibt": "NotoSerifTibetan-Regular.ttf",
+	"Thaa": "NotoSansThaana-Regular.ttf",
+	"Mymr": "NotoSerifMyanmar-Regular.ttf",
+	"Hans": "NotoSerifCJKsc-VF.ttf",
+	"Hira": "NotoSerifCJKsc-VF.ttf",
+	"Kana": "NotoSerifCJKsc-VF.ttf",
+	"Hang": "NotoSerifCJKsc-VF.ttf",
+}
+
+func registerFonts(fontDir string) error {
+	read := func(name string) ([]byte, error) {
+		data, err := os.ReadFile(filepath.Join(fontDir, name))
+		if err != nil {
+			return nil, fmt.Errorf("font %s: %w", name, err)
+		}
+		return data, nil
+	}
+	serif, err := read("NotoSerif-Regular.ttf")
+	if err != nil {
+		return err
+	}
+	byScript := map[string][]byte{}
+	for script, file := range scriptFontFiles {
+		data, err := read(file)
+		if err != nil {
+			return fmt.Errorf("script %s: %w", script, err)
+		}
+		byScript[script] = data
+	}
+	// Bold/italic faces when the build downloaded them (they are not
+	// in the repo); absent, the regular stands in for every style.
+	optCache := map[string][]byte{}
+	optional := func(name string) []byte {
+		if data, seen := optCache[name]; seen {
+			return data
+		}
+		data, _ := read(name)
+		optCache[name] = data
+		return data
+	}
+	typeset.RegisterHostFonts(typeset.PDFFonts{
+		Regular:    serif,
+		Bold:       optional("NotoSerif-Bold.ttf"),
+		Italic:     optional("NotoSerif-Italic.ttf"),
+		BoldItalic: optional("NotoSerif-BoldItalic.ttf"),
+		Face: func(name string, weight int, italic bool) (typeset.FaceFound, bool) {
+			if !strings.Contains(strings.ToLower(name), "noto serif") {
+				return typeset.FaceFound{}, false
+			}
+			data := serif
+			switch {
+			case weight >= 600 && italic:
+				data = optional("NotoSerif-BoldItalic.ttf")
+			case weight >= 600:
+				data = optional("NotoSerif-Bold.ttf")
+			case italic:
+				data = optional("NotoSerif-Italic.ttf")
+			}
+			if data == nil {
+				data = serif
+			}
+			return typeset.FaceFound{Data: data, Family: "Noto Serif"}, true
+		},
+		FaceForScript: func(script, lang string, weight int, italic bool) (typeset.FaceFound, bool) {
+			data, ok := byScript[script]
+			if !ok {
+				return typeset.FaceFound{}, false
+			}
+			return typeset.FaceFound{Data: data}, true
+		},
+	})
+	return nil
+}
+
+
+// ── Split-and-recombine ─────────────────────────────────────────────────────
+
+// splitThreshold: PDFs larger than this are stored as parts. 20 MiB
+// keeps every part safely under Cloudflare Pages' 25 MiB per-file cap.
+const splitThreshold = 20 << 20
+
+type pdfPart struct {
+	File   string `json:"file"`
+	Size   int64  `json:"size"`
+	SHA256 string `json:"sha256"`
+}
+
+type pdfManifest struct {
+	Filename  string    `json:"filename"`
+	TotalSize int64     `json:"totalSize"`
+	SHA256    string    `json:"sha256"`
+	PartSize  int64     `json:"partSize"`
+	Parts     []pdfPart `json:"parts"`
+}
+
+// splitLargePDF byte-chunks a rendered PDF into <name>.partN files plus
+// <name>.manifest.json and removes the whole file, so no single hosted
+// file exceeds the cap. The browser fetches the parts and concatenates
+// them (Blob) — byte-identical to the rendered PDF, verified by the
+// manifest hashes. Small PDFs are left as plain files.
+func splitLargePDF(pdfPath string) error {
+	info, err := os.Stat(pdfPath)
+	if err != nil {
+		return err
+	}
+	if info.Size() <= splitThreshold {
+		return nil
+	}
+	src, err := os.Open(pdfPath)
+	if err != nil {
+		return err
+	}
+	defer src.Close()
+	man := pdfManifest{
+		Filename: filepath.Base(pdfPath), TotalSize: info.Size(),
+		PartSize: splitThreshold,
+	}
+	whole := sha256.New()
+	buf := make([]byte, 1<<20)
+	for n := 1; ; n++ {
+		partName := fmt.Sprintf("%s.part%d", man.Filename, n)
+		partPath := filepath.Join(filepath.Dir(pdfPath), partName)
+		dst, err := os.Create(partPath)
+		if err != nil {
+			return err
+		}
+		ph := sha256.New()
+		written, err := io.CopyBuffer(io.MultiWriter(dst, ph, whole),
+			io.LimitReader(src, splitThreshold), buf)
+		if cerr := dst.Close(); err == nil {
+			err = cerr
+		}
+		if err != nil {
+			return fmt.Errorf("split %s part %d: %w", man.Filename, n, err)
+		}
+		if written == 0 {
+			os.Remove(partPath)
+			break
+		}
+		man.Parts = append(man.Parts, pdfPart{
+			File: partName, Size: written, SHA256: hex.EncodeToString(ph.Sum(nil))})
+		if written < splitThreshold {
+			break
+		}
+	}
+	man.SHA256 = hex.EncodeToString(whole.Sum(nil))
+	data, err := json.MarshalIndent(man, "", "  ")
+	if err != nil {
+		return err
+	}
+	if err := os.WriteFile(pdfPath+".manifest.json", append(data, '\n'), 0o644); err != nil {
+		return err
+	}
+	if err := os.Remove(pdfPath); err != nil {
+		return err
+	}
+	fmt.Printf("%s: split into %d parts (%d bytes total, sha256 %s)\n",
+		man.Filename, len(man.Parts), man.TotalSize, man.SHA256)
+	return nil
+}
+
 // ── Rendering ───────────────────────────────────────────────────────────────
 
 // formats: "both", "pdf" or "epub". The combined volumes render only
-// the format the site links (all-languages EPUB, split PDFs): rendering
-// the all-languages PDF too ran out of memory at 11,905 prayers.
+// the format the site links (all-languages EPUB, split PDFs); the
+// split PDFs stream (see renderBook), so the 9,133-prayer Latin
+// volume no longer needs the old generator.
 func renderBook(bk book, translations map[string][]string, included map[string]bool,
 	outDir, srcDir, date, formats string) error {
 	dj := bk.dj(translations, included, date)
@@ -640,17 +835,25 @@ func renderBook(bk book, translations map[string][]string, included map[string]b
 		if err != nil {
 			return err
 		}
-		res, err := render.PDF(b, pf, render.Options{Final: true})
+		// Combined volumes stream: each page flushed and dropped, so
+		// memory is bounded by the model tree, not the book's pages.
+		res, err := render.PDF(b, pf, render.Options{
+			Final: true, Stream: bk.prayerCount() > 1000})
 		if err != nil {
 			pf.Close()
 			return fmt.Errorf("%s: pdf: %w", bk.base, err)
 		}
+		fmt.Printf("%s: pdf mode %s, peak RSS %d MB\n",
+			bk.base, res.Memory.Mode, res.Memory.Peak>>20)
 		if err := pf.Close(); err != nil {
 			return err
 		}
 		pages = len(res.Drawing.Pages)
 		if ps, err := os.Stat(pdfPath); err == nil {
 			pdfSize = ps.Size()
+		}
+		if err := splitLargePDF(pdfPath); err != nil {
+			return fmt.Errorf("%s: split: %w", bk.base, err)
 		}
 	}
 	fmt.Printf("%s: %d prayers, %d pages, pdf %d KB, epub %d KB\n",
@@ -666,8 +869,8 @@ func main() {
 	source := flag.String("source", "bahaiprayers.net", "Prayer source")
 	outDir := flag.String("out-dir", ".", "Output directory")
 	srcDir := flag.String("src-dir", "", "Keep each book's .dj source here (\"\": do not keep)")
-	combined := flag.Bool("combined", false, "Combined volumes: prayers_all_latin.pdf, prayers_all_other.pdf, prayers_all.epub")
-	epubOnly := flag.Bool("epub-only", false, "With --combined: only prayers_all.epub (split PDFs stay on the old generator)")
+	combined := flag.Bool("combined", false, "Combined volume: prayers_all.pdf (split into parts) + prayers_all.epub")
+	fontDir := flag.String("font-dir", "./fonts", "Directory holding the Noto faces (host-registered with InQuire)")
 	phelpsOnly := flag.String("phelps-only", "", "All-languages document for one phelps code (e.g. BH11209) -> prayers_sop")
 	title := flag.String("title", "Bahá'í Prayers", "Document title")
 	flag.Parse()
@@ -677,6 +880,10 @@ func main() {
 	}
 	if err := os.MkdirAll(*outDir, 0o755); err != nil {
 		fmt.Fprintln(os.Stderr, err)
+		os.Exit(1)
+	}
+	if err := registerFonts(*fontDir); err != nil {
+		fmt.Fprintln(os.Stderr, "gen_prayer_books:", err)
 		os.Exit(1)
 	}
 	date := time.Now().UTC().Format("2006-01-02")
@@ -754,47 +961,25 @@ func main() {
 	}
 
 	if *combined {
-		var allSecs, latinSecs, otherSecs []langSection
+		var allSecs []langSection
 		included := map[string]bool{}
 		for _, l := range langs {
 			if len(all[l]) == 0 {
 				continue
 			}
 			included[l] = true
-			sec := langSection{lang: l, lname: names[l], prayers: all[l]}
-			allSecs = append(allSecs, sec)
-			if nonLatinScript[l] {
-				otherSecs = append(otherSecs, sec)
-			} else {
-				latinSecs = append(latinSecs, sec)
-			}
-			if l == "en" { // English in both PDF volumes, as before
-				otherSecs = append(otherSecs, sec)
-			}
+			allSecs = append(allSecs, langSection{lang: l, lname: names[l], prayers: all[l]})
 		}
-		// The EPUB is one book for all languages; the PDFs split by
-		// script family for the 25 MiB file limit. Each volume renders
-		// only the format the site links — the filenames are the
-		// contract.
-		books := []book{
-			{base: "prayers_all", lang: "en", title: *title, subtitle: "All Languages",
-				sections: allSecs, linkAlsoIn: true},
-			{base: "prayers_all_latin", lang: "en", title: *title, subtitle: "Latin & European Scripts",
-				sections: latinSecs, linkAlsoIn: true},
-			{base: "prayers_all_other", lang: "en", title: *title, subtitle: "Asian & Other Scripts",
-				sections: otherSecs, linkAlsoIn: true},
-		}
-		for _, bk := range books {
-			if *epubOnly && bk.base != "prayers_all" {
-				continue
-			}
-			formats := "pdf"
-			if bk.base == "prayers_all" {
-				formats = "epub"
-			}
-			if err := renderBook(bk, translations, included, *outDir, *srcDir, date, formats); err != nil {
-				fail(err)
-			}
+		// One fully merged volume for all languages, PDF and EPUB.
+		// The PDF streams (bounded memory) and is stored split into
+		// parts under the hosting file-size cap, recombined in the
+		// browser on download (see splitLargePDF). This replaces the
+		// old latin/other split PDFs, which were the compromise for
+		// that cap; their URLs redirect to the prayers page.
+		bk := book{base: "prayers_all", lang: "en", title: *title, subtitle: "All Languages",
+			sections: allSecs, linkAlsoIn: true}
+		if err := renderBook(bk, translations, included, *outDir, *srcDir, date, "both"); err != nil {
+			fail(err)
 		}
 		return
 	}

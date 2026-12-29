@@ -94,6 +94,12 @@ download_font() {
 # CJK: variable TTF uses TrueType (glyf) outlines, unlike the static OTF (CFF)
 # gofpdf only supports TrueType outlines, so we use the variable TTF here.
 # pyftsubset creates a subset; gofpdf uses the glyf table and ignores gvar.
+download_font "NotoSerif-Bold.ttf" \
+  "https://github.com/googlefonts/noto-fonts/raw/main/hinted/ttf/NotoSerif/NotoSerif-Bold.ttf"
+download_font "NotoSerif-Italic.ttf" \
+  "https://github.com/googlefonts/noto-fonts/raw/main/hinted/ttf/NotoSerif/NotoSerif-Italic.ttf"
+download_font "NotoSerif-BoldItalic.ttf" \
+  "https://github.com/googlefonts/noto-fonts/raw/main/hinted/ttf/NotoSerif/NotoSerif-BoldItalic.ttf"
 download_font "NotoSerifCJKsc-VF.ttf" \
   "https://github.com/googlefonts/noto-cjk/raw/main/Serif/Variable/TTF/NotoSerifCJKsc-VF.ttf"
 # Indic scripts
@@ -129,8 +135,12 @@ download_font "NotoSerifArmenian-Regular.ttf" \
   "$NOTO_BASE/NotoSerifArmenian/full/ttf/NotoSerifArmenian-Regular.ttf"
 download_font "NotoSerifOriya-Regular.ttf" \
   "$NOTO_BASE/NotoSerifOriya/full/ttf/NotoSerifOriya-Regular.ttf"
+download_font "NotoSerifSinhala-Regular.ttf" \
+  "$NOTO_BASE/NotoSerifSinhala/full/ttf/NotoSerifSinhala-Regular.ttf"
 download_font "NotoSerifTibetan-Regular.ttf" \
   "$NOTO_BASE/NotoSerifTibetan/full/ttf/NotoSerifTibetan-Regular.ttf"
+download_font "NotoSerifMyanmar-Regular.ttf" \
+  "$NOTO_BASE/NotoSerifMyanmar/full/ttf/NotoSerifMyanmar-Regular.ttf"
 download_font "NotoSansThaana-Regular.ttf" \
   "$NOTO_BASE/NotoSansThaana/full/ttf/NotoSansThaana-Regular.ttf"
 echo "Fonts in fonts/: $(ls fonts/*.ttf fonts/*.otf 2>/dev/null | wc -l) files"
@@ -144,7 +154,7 @@ ls "$HOME/.local/share/fonts/" | wc -l
 
 # Generate prayer books: per-language, combined volumes, Short
 # Obligatory Prayer. Filenames are the contract the prayer pages link.
-# InQuire route keeps each book's .dj source in static/downloads/src/.
+# InQuire route keeps each book's .dj source build-internal in prayer-book-src/.
 echo "Generating prayer book PDFs and EPUBs..."
 mkdir -p static/downloads
 if [ "$PRAYER_BOOKS" = "old" ]; then
@@ -157,17 +167,11 @@ if [ "$PRAYER_BOOKS" = "old" ]; then
 else
   go run scripts/gen_prayer_books.go --db ./bahaiwritings --lang all \
     --out-dir ./static/downloads --src-dir ./prayer-book-src
-  # Combined volumes: the all-languages EPUB via InQuire; the split
-  # PDFs stay on the old generator for now — InQuire's renderer ran
-  # out of memory on the 9,133-prayer Latin volume and its per-word
-  # content streams extrapolate far past the 25 MiB file limit.
+  # Combined volume via InQuire: the fully merged all-languages book,
+  # PDF (streamed, stored split into parts under the 25 MiB file cap,
+  # recombined in the browser) plus EPUB.
   go run scripts/gen_prayer_books.go --db ./bahaiwritings --lang all --combined \
-    --out-dir ./static/downloads --src-dir ./prayer-book-src --epub-only
-  go run scripts/gen_pdf.go --db ./bahaiwritings --lang all --combined --both \
-    --font-dir ./fonts --out-dir ./static/downloads --phelps-base-url /phelps/
-  # gen_pdf --combined also rewrites prayers_all.epub; restore InQuire's.
-  go run scripts/gen_prayer_books.go --db ./bahaiwritings --lang all --combined \
-    --out-dir ./static/downloads --src-dir ./prayer-book-src --epub-only
+    --out-dir ./static/downloads --src-dir ./prayer-book-src
   go run scripts/gen_prayer_books.go --db ./bahaiwritings --phelps-only BH11209 \
     --out-dir ./static/downloads --src-dir ./prayer-book-src
 fi

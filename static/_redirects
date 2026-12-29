@@ -2,3 +2,8 @@
 # Static assets (.json files) are served directly by CF before rewrites apply.
 /phelps/:slug   /phelps/detail/  200
 /phelps/:slug/  /phelps/detail/  200
+
+# The latin/other split PDFs were replaced by the fully merged
+# all-languages PDF (stored in parts, joined on download).
+/downloads/prayers_all_latin.pdf  /prayers/  302
+/downloads/prayers_all_other.pdf  /prayers/  302

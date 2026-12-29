@@ -4,8 +4,14 @@ github.com/BurntSushi/toml v1.5.0 h1:W5quZX/G/csjUnuI8SUYlsHs9M38FC7znL0lIO+DvMg
 github.com/BurntSushi/toml v1.5.0/go.mod h1:ukJfTF/6rtPPRCnwkur4qwRxa8vTRFBF0uk2lLoLwho=
 github.com/LaPingvino/inquire v0.25.1-0.20261229151636-d81b8197c377 h1:QoDY07cDsblba+rqEFQrPpgmnkqIuRowfNuBcJR9jaE=
 github.com/LaPingvino/inquire v0.25.1-0.20261229151636-d81b8197c377/go.mod h1:H2nzs3J41YEtL4M8DzZ3vtP/sKDAozD/CsGkq79CseU=
+github.com/LaPingvino/inquire v0.25.1-0.20261229173600-d57a3dad6a79 h1:EpHvYbXhy7ssoe8AhAnuukYKV3/nAO1lCzxy6GCgFG0=
+github.com/LaPingvino/inquire v0.25.1-0.20261229173600-d57a3dad6a79/go.mod h1:LTFcr54M26buBLl25eJi9dWnmze/F6Sor+qoYvAXu1I=
+github.com/LaPingvino/inquire v0.25.1-0.20261229190608-cbe718fd69aa h1:091UsJVGafX5D2165ZnUrdsFfzJrPCubiv0HpIEJi+Y=
+github.com/LaPingvino/inquire v0.25.1-0.20261229190608-cbe718fd69aa/go.mod h1:LTFcr54M26buBLl25eJi9dWnmze/F6Sor+qoYvAXu1I=
 github.com/LaPingvino/inqwire v0.12.0 h1:c+T0ElXPiNeGFfnOS6XtlVe6muprQOuh+J/4MbyPgmI=
 github.com/LaPingvino/inqwire v0.12.0/go.mod h1:rf4+B7MrbLrAKlS9egBSdwcnYkyg91yayGAWPT8ZsmU=
+github.com/LaPingvino/tompouce v0.14.0 h1:+BTIJwZEx/KyN2sdkeJgQGtCRebQjQfQpTljx8KMmk4=
+github.com/LaPingvino/tompouce v0.14.0/go.mod h1:9a9UbUeiztFbWMc7TrI3S3Nc+dUwyUYepR2YYamywQc=
 github.com/boombuler/barcode v1.0.0/go.mod h1:paBWMcWSl3LHKBqUq+rly7CNSldXjb2rDl3JlRe0mD8=
 github.com/corona10/goimagehash v1.1.0 h1:teNMX/1e+Wn/AYSbLHX8mj+mF9r60R1kBeqE9MkoYwI=
 github.com/corona10/goimagehash v1.1.0/go.mod h1:VkvE0mLn84L4aF8vCb6mafVajEb6QYMHl2ZJLn0mOGI=
