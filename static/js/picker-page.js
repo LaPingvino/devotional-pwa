@@ -411,14 +411,16 @@
     languages.forEach(function (l) { langNames[l.code] = l.name; });
     presetOpts = picker.presetList(presets, languages);
     var sel = $('picker-preset');
-    var g1 = document.createElement('optgroup'); g1.label = 'Current downloads';
-    var g2 = document.createElement('optgroup'); g2.label = 'Per language';
-    presetOpts.forEach(function (p, i) {
-      var o = document.createElement('option');
-      o.value = String(i); o.textContent = p.label;
-      (p.id.indexOf('lang:') === 0 ? g2 : g1).appendChild(o);
+    // presetGroups drops empty categories: no orphan headers.
+    picker.presetGroups(presetOpts).forEach(function (g) {
+      var og = document.createElement('optgroup'); og.label = g.label;
+      g.items.forEach(function (x) {
+        var o = document.createElement('option');
+        o.value = String(x.index); o.textContent = x.preset.label;
+        og.appendChild(o);
+      });
+      sel.appendChild(og);
     });
-    sel.appendChild(g1); sel.appendChild(g2);
     $('picker-total-langs').textContent = String(languages.length);
     // Language cards, modelled on /prayers/: name + prayer-count
     // badge in a grid, search + many-prayers tier filter, the

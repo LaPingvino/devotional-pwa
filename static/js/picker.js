@@ -121,6 +121,24 @@
   }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
+  // Preset categories for the picker <select>: [{label, items:
+  // [{preset, index}]}]. A category with no presets is dropped,
+  // never rendered as an empty header (Joop 2026-12-29: the
+  // "Per language" header outlived its presets).
+  function presetGroups(presetOpts) {
+    var defs = [
+      { label: 'Current downloads', match: function (p) {
+          return p.id.indexOf('lang:') !== 0; } },
+      { label: 'Per language', match: function (p) {
+          return p.id.indexOf('lang:') === 0; } }
+    ];
+    return defs.map(function (d) {
+      return { label: d.label, items: presetOpts
+        .map(function (p, i) { return { preset: p, index: i }; })
+        .filter(function (x) { return d.match(x.preset); }) };
+    }).filter(function (g) { return g.items.length > 0; });
+  }
+
   // Fill-in-the-blank preset parameters (Joop 2026-12-29): $key
   // tokens in selection.languages are replaced by the chosen
   // value (e.g. $myLanguage -> "nl"), duplicates merged, order
@@ -267,7 +285,7 @@
         codes: pick(function (l) { return (l.prayer_count || 0) >= 100; }) },
       { id: 'many20', label: '20+ prayers',
         codes: pick(function (l) { return (l.prayer_count || 0) >= 20; }) }
-    ];
+    ].filter(function (g) { return g.codes.length > 0; });
   }
 
   // origIndex: /data/prayers/orig.json -> {code: {text, lang}}.
@@ -573,6 +591,7 @@
   return {
     BOOK_SOURCE: BOOK_SOURCE,
     presetList: presetList,
+    presetGroups: presetGroups,
     applyPresetParams: applyPresetParams,
     resolveLanguages: resolveLanguages,
     bookPrayers: bookPrayers,
