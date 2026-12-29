@@ -178,6 +178,41 @@ fi
 
 echo "PDF/EPUB generation complete: $(ls static/downloads/*.pdf 2>/dev/null | wc -l) PDFs"
 
+# Prayer-book picker renderer: InQuire compiled to WebAssembly from
+# the pinned module (scripts/pickerwasm + scripts/bookgen), stored
+# gzip-compressed under the 25 MiB per-file cap and served with
+# Content-Encoding: gzip (static/_headers). Lazy-loaded by the
+# picker page only; the service worker caches it after first use.
+echo "Building picker wasm..."
+mkdir -p static/picker
+GOOS=js GOARCH=wasm go build -trimpath -ldflags="-s -w" \
+  -o static/picker/inquire.wasm ./scripts/pickerwasm
+gzip -9 -f static/picker/inquire.wasm
+cp "$(go env GOROOT)/lib/wasm/wasm_exec.js" static/picker/wasm_exec.js
+echo "Picker wasm: $(ls -la static/picker/ | awk 'NR>1 {print $9, $5}')"
+
+# Faces the picker fetches on demand per script (Noto, OFL 1.1).
+# CJK is deliberately absent: its variable face is too large to
+# serve per download, so picker PDF names that script as uncovered
+# (EPUB and the ready-made downloads cover it).
+mkdir -p static/fonts/picker
+for f in NotoSerif-Regular.ttf NotoSerif-Bold.ttf NotoSerif-Italic.ttf \
+         NotoSerif-BoldItalic.ttf NotoNaskhArabic-Regular.ttf \
+         NotoSerifDevanagari-Regular.ttf NotoSerifBengali-Regular.ttf \
+         NotoSerifTamil-Regular.ttf NotoSerifTelugu-Regular.ttf \
+         NotoSerifMalayalam-Regular.ttf NotoSerifKannada-Regular.ttf \
+         NotoSerifGujarati-Regular.ttf NotoSerifGurmukhi-Regular.ttf \
+         NotoSerifHebrew-Regular.ttf NotoSerifEthiopic-Regular.ttf \
+         NotoSerifArmenian-Regular.ttf NotoSerifThai-Regular.ttf \
+         NotoSerifLao-Regular.ttf NotoSerifKhmer-Regular.ttf \
+         NotoSerifSinhala-Regular.ttf NotoSerifOriya-Regular.ttf \
+         NotoSerifTibetan-Regular.ttf NotoSerifMyanmar-Regular.ttf \
+         NotoSansThaana-Regular.ttf; do
+  cp "fonts/$f" "static/fonts/picker/$f" 2>/dev/null \
+    || echo "  Warning: picker face $f missing (picker PDF will name its script)"
+done
+echo "Picker faces: $(ls static/fonts/picker/ | wc -l) files"
+
 # Build Hugo site
 echo "Building Hugo site..."
 hugo --minify

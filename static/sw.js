@@ -79,6 +79,14 @@ self.addEventListener('fetch', function(e) {
     return;
   }
 
+  // Prayer-book picker renderer + worker: cache-first only after
+  // first picker use, never in the shell (the wasm is ~7 MB gzipped).
+  if (path.startsWith('/picker/') || path === '/js/picker.js' ||
+      path === '/js/picker-page.js' || path === '/js/picker-worker.js') {
+    e.respondWith(cacheFirst(e.request, DATA_CACHE));
+    return;
+  }
+
   // Data JSONs (prayers, writings, languages): stale-while-revalidate
   if (path.startsWith('/data/') && path.endsWith('.json')) {
     e.respondWith(staleWhileRevalidate(e.request, DATA_CACHE));

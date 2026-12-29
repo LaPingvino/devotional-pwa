@@ -1,3 +1,9 @@
 /legacy.appcache
   Content-Type: text/cache-manifest; charset=utf-8
   Cache-Control: no-cache, no-store, must-revalidate
+
+# Picker renderer: stored gzip-compressed (raw wasm would exceed the
+# 25 MiB per-file cap); browsers decode it transparently on fetch.
+/picker/inquire.wasm.gz
+  Content-Type: application/wasm
+  Content-Encoding: gzip

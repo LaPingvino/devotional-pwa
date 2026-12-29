@@ -1,0 +1,79 @@
+{{ partial "head.html" (dict "Title" "Make your own prayer book" "Lang" "en") }}
+<div class="main-content">
+  <h1>Make your own prayer book</h1>
+  <p style="color:var(--text-secondary); margin-bottom:1rem;">
+    Every ready-made download is a preset below: load one, tweak the
+    selection — languages, categories, one prayer in every language —
+    and generate the book on this device, as PDF or EPUB (for Kindle).
+    Nothing is uploaded. The first generation downloads the renderer
+    (about 7&nbsp;MB); after that it also works offline.
+  </p>
+
+  <fieldset style="border:1px solid var(--border); border-radius:6px; margin:1rem 0; padding:.8rem 1rem;">
+    <legend style="padding:0 .4rem;">Preset</legend>
+    <select id="picker-preset" style="max-width:100%; padding:.4rem .6rem; border:1px solid var(--border); border-radius:6px; background:var(--surface); color:var(--text);"></select>
+    <div id="picker-preset-note" style="font-size:.9rem; color:var(--text-secondary); margin-top:.4rem;"></div>
+  </fieldset>
+
+  <fieldset style="border:1px solid var(--border); border-radius:6px; margin:1rem 0; padding:.8rem 1rem;">
+    <legend style="padding:0 .4rem;">Selection</legend>
+    <p>
+      Script family:
+      <label><input type="radio" name="picker-family" value="" checked> all</label>
+      <label><input type="radio" name="picker-family" value="latin"> Latin &amp; European</label>
+      <label><input type="radio" name="picker-family" value="other"> Asian &amp; other</label>
+      <span style="font-size:.9rem; color:var(--text-secondary);">(English is in both, as the old volumes had it)</span>
+    </p>
+    <p>
+      <label>One prayer in every language (Phelps code, empty = all prayers):
+        <input type="text" id="picker-phelps" size="12">
+      </label>
+    </p>
+    <p>
+      <label>Categories (comma-separated, empty = all):
+        <input type="text" id="picker-categories" size="40" style="max-width:100%;">
+      </label>
+    </p>
+    <p>
+      Format:
+      <label><input type="radio" name="picker-format" value="epub" checked> EPUB (Kindle)</label>
+      <label><input type="radio" name="picker-format" value="pdf"> PDF</label>
+    </p>
+    <p>
+      Languages <span id="picker-lang-count"></span>:
+      <input type="search" id="picker-lang-filter" placeholder="filter…">
+      <button type="button" id="picker-all-langs">all</button>
+      <button type="button" id="picker-no-langs">none</button>
+    </p>
+    <div id="picker-langs" style="max-height:16rem; overflow:auto; columns:2; font-size:.92rem;"></div>
+  </fieldset>
+
+  <p>
+    <button id="picker-generate" disabled
+      style="font:inherit; padding:.5rem 1rem; border:2px solid #1d4e6b; border-radius:6px; background:#1d4e6b; color:#fff; cursor:pointer;">
+      Generate &amp; download
+    </button>
+    <button id="picker-cancel" hidden
+      style="font:inherit; padding:.5rem 1rem; border:2px solid #e88b2e; border-radius:6px; background:var(--surface); color:var(--text); cursor:pointer;">
+      Cancel
+    </button>
+  </p>
+  <div id="picker-log" style="white-space:pre-wrap; border-left:4px solid #e88b2e; padding:.75rem 1rem; font-size:.9rem; min-height:4rem;">Loading presets…</div>
+
+  <p style="font-size:.9rem; color:var(--text-secondary); margin-top:1rem;">
+    A generated book carries the same prayers as the ready-made
+    download for the same preset, except that duplicate entries are
+    merged (the English book generates 443 unique prayers where the
+    ready-made file lists 446 entries) and same-name variants may
+    order slightly differently. Very large selections point back to
+    the ready-made downloads instead of rendering here. PDF prints
+    the scripts a face is served for; if a script has none, PDF
+    says so and the EPUB of the same selection still works.
+    Typefaces: Noto Serif and Noto script faces, SIL Open Font
+    License 1.1.
+  </p>
+  <p><a href="/prayers/">← All prayers and ready-made downloads</a></p>
+</div>
+<script src="/js/picker.js"></script>
+<script src="/js/picker-page.js"></script>
+{{ partial "foot.html" . }}

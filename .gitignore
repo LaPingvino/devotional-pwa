@@ -66,3 +66,8 @@ bpapp_*.sql
 bpapp_*_review.tsv
 bpapp_*_haiku_input.jsonl
 __pycache__/
+
+# Picker renderer + faces (generated/copied by cloudflare-build.sh)
+static/picker/
+static/fonts/picker/
+.scratch/
