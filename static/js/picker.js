@@ -166,6 +166,10 @@
       // are bahaiprayers.net only, as gen_prayer_books.go queries.
       if (selection.phelpsOnly) {
         if (p.phelps !== selection.phelpsOnly) return false;
+      } else if (selection.codeSet) {
+        // Orthogonal collection: codes from any source (a code
+        // collection may hold prayers outside the book source).
+        if (selection.codeSet.indexOf(p.phelps) < 0) return false;
       } else if (p.source !== BOOK_SOURCE) return false;
       if (selection.categories &&
           selection.categories.indexOf(categoryOf(p).cat) < 0) return false;
@@ -176,6 +180,10 @@
       return true;
     });
     rows.sort(function (a, b) {
+      if (selection.codeOrder) {
+        return selection.codeOrder.indexOf(a.phelps) -
+               selection.codeOrder.indexOf(b.phelps);
+      }
       if (selection.officialCodes) {
         return selection.officialCodes.indexOf(a.phelps) -
                selection.officialCodes.indexOf(b.phelps);
@@ -335,10 +343,11 @@
           byCode[p.phelps].texts.push({ sec: sec, p: p });
         });
       });
-      if (opts.officialOrder) {
+      var orderMap = opts.codeOrderMap || opts.officialOrder;
+      if (orderMap) {
         order.sort(function (a, b2) {
-          return (opts.officialOrder[a] == null ? 1e9 : opts.officialOrder[a]) -
-                 (opts.officialOrder[b2] == null ? 1e9 : opts.officialOrder[b2]);
+          return (orderMap[a] == null ? 1e9 : orderMap[a]) -
+                 (orderMap[b2] == null ? 1e9 : orderMap[b2]);
         });
       }
       var lastCat = null;
@@ -467,6 +476,50 @@
     return { dj: b.join(''), count: count, codes: codes, origCount: origCount };
   }
 
+  // ── Orthogonal collection sources (Joop 2026-12-29) ─────────────
+  // A book is a collection built from composable sources, not one
+  // mode: any prayer book, a collection of Phelps codes, a
+  // favourite/named list, an active devotional program. Sources
+  // union, dedupe by code; languages/orig/translit/grouping/format
+  // apply on top unchanged. Presets are saved combinations.
+  // source: {type:'book'|'codes'|'list'|'program', label,
+  //          codes:[...]|null}  (null codes = unrestricted/full)
+  function parseCodes(text) {
+    var codes = [], invalid = [], seen = {};
+    String(text || '').split(/[\s,;]+/).forEach(function (tok) {
+      if (!tok) return;
+      var base = tok.split(':')[0].toUpperCase();
+      if (/^[A-Z]{2,4}[0-9]{4,6}[A-Z]{0,3}$/.test(base)) {
+        if (!seen[base]) { seen[base] = true; codes.push(base); }
+      } else invalid.push(tok);
+    });
+    return { codes: codes, invalid: invalid };
+  }
+  // resolveSources: union + dedupe. orderMode: 'source' (first
+  // source wins position), 'official' (officialOrder map, then
+  // source order), 'code' (alphabetical). unrestricted=true when a
+  // full-book source makes the union everything.
+  function resolveSources(sources, orderMode, officialOrder) {
+    var unrestricted = sources.some(function (s) { return s.codes === null; });
+    var seen = {}, codes = [];
+    sources.forEach(function (s) {
+      (s.codes || []).forEach(function (c) {
+        if (!seen[c]) { seen[c] = true; codes.push(c); }
+      });
+    });
+    if (orderMode === 'code') codes.sort();
+    else if (orderMode === 'official' && officialOrder) {
+      var pos = {};
+      codes.forEach(function (c, i) { pos[c] = i; });
+      codes.sort(function (a, b) {
+        var oa = officialOrder[a] == null ? 1e9 : officialOrder[a];
+        var ob = officialOrder[b] == null ? 1e9 : officialOrder[b];
+        return oa !== ob ? oa - ob : pos[a] - pos[b];
+      });
+    }
+    return { codes: codes, unrestricted: unrestricted };
+  }
+
   // bookMeta: title/subtitle/lang/filename stem for a selection.
   function bookMeta(selection, langCodes, langNames) {
     var title = "Bahá'í Prayers";
@@ -510,6 +563,8 @@
     origIndex: origIndex,
     companionText: companionText,
     bookMeta: bookMeta,
+    parseCodes: parseCodes,
+    resolveSources: resolveSources,
     escapeDjot: escapeDjot,
     prayerBlocks: prayerBlocks
   };

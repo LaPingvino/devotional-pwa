@@ -16,6 +16,55 @@
     <div id="picker-preset-note" style="font-size:.9rem; color:var(--text-secondary); margin-top:.4rem;"></div>
   </fieldset>
 
+
+  <fieldset style="border:1px solid var(--border); border-radius:6px; margin:1rem 0; padding:.8rem 1rem;">
+    <legend style="padding:0 .4rem;">Collection — combine sources</legend>
+    <p style="margin:.2rem 0 .6rem; font-size:.92rem;">
+      A book is a collection: add any prayer book, a list of
+      Phelps codes, one of your saved lists, or a devotional
+      program. Sources combine (duplicates merge); languages and
+      options below apply on top. No sources = every prayer in the
+      chosen languages.
+    </p>
+    <div id="picker-sources" style="display:flex; flex-direction:column; gap:.35rem; margin-bottom:.7rem;"></div>
+    <p style="margin:.3rem 0;">
+      <label>Prayer book
+        <select id="picker-add-book" style="padding:.35rem .5rem;">
+          <option value="official">Official English prayer book</option>
+          <option value="sop">Short Obligatory Prayer</option>
+          <option value="full">Full prayer book (all prayers)</option>
+          <option value="healing">Healing prayers</option>
+        </select>
+      </label>
+      <button type="button" id="picker-add-book-btn">Add book</button>
+    </p>
+    <p style="margin:.3rem 0;">
+      <label>Saved list
+        <select id="picker-add-list" style="padding:.35rem .5rem;"></select>
+      </label>
+      <button type="button" id="picker-add-list-btn">Add list</button>
+    </p>
+    <p style="margin:.3rem 0;">
+      <label for="picker-codes">Phelps codes, a program link, or a shared list
+        (one per line or comma-separated):</label><br>
+      <textarea id="picker-codes" rows="3" style="width:100%; max-width:36rem; padding:.45rem .6rem; border:1px solid var(--border); border-radius:6px; background:var(--surface); color:var(--text);"
+        placeholder="BH11209, BH00074BLE&#10;or paste a devotional program link"></textarea><br>
+      <button type="button" id="picker-add-codes-btn">Add codes / program</button>
+      <span id="picker-codes-note" style="font-size:.88rem; color:var(--text-secondary);"></span>
+    </p>
+    <p style="margin:.3rem 0;">
+      Order:
+      <label><input type="radio" name="picker-order" value="source" checked> source order</label>
+      <label><input type="radio" name="picker-order" value="official"> official book order</label>
+      <label><input type="radio" name="picker-order" value="code"> code order</label>
+    </p>
+    <p style="margin:.3rem 0; font-size:.92rem;">
+      <button type="button" id="picker-save-list">Save collection as a list</button>
+      <button type="button" id="picker-share">Copy share link</button>
+      <span id="picker-share-note" style="color:var(--text-secondary);"></span>
+    </p>
+  </fieldset>
+
   <fieldset style="border:1px solid var(--border); border-radius:6px; margin:1rem 0; padding:.8rem 1rem;">
     <legend style="padding:0 .4rem;">Languages</legend>
     <p style="margin:.2rem 0 .6rem;">
@@ -89,14 +138,6 @@
       <summary>Categories (none ticked = all)</summary>
       <div id="picker-categories" style="display:flex; flex-wrap:wrap; gap:.3rem .8rem; margin-top:.5rem; font-size:.92rem;"></div>
     </details>
-    <details style="margin-top:.5rem;">
-      <summary>One prayer in every language</summary>
-      <p>
-        <label>Phelps code (empty = all prayers):
-          <input type="text" id="picker-phelps" size="12">
-        </label>
-      </p>
-    </details>
     <p style="margin-top:.8rem;">
       Format:
       <label><input type="radio" name="picker-format" value="epub" checked> EPUB (Kindle)</label>
@@ -146,6 +187,12 @@
     border-color:#1d4e6b; outline:2px solid #1d4e6b; outline-offset:-2px;
   }
   #picker-groups button .count { color:var(--text-secondary); font-size:.82em; }
+  #picker-sources .source {
+    display:flex; align-items:center; gap:.5rem; flex-wrap:wrap;
+    border:1px solid var(--border); border-radius:6px; padding:.35rem .6rem;
+  }
+  #picker-sources .source .count { color:var(--text-secondary); font-size:.85em; }
+  #picker-sources button { font:inherit; font-size:.85rem; cursor:pointer; }
 </style>
 <script src="/js/picker.js"></script>
 <script src="/js/picker-page.js"></script>

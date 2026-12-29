@@ -95,6 +95,56 @@
   }
 
   var groups = [];
+  // Orthogonal collection sources (Joop 2026-12-29): union of
+  // book / codes / saved list / program sources; see picker.js.
+  var sources = [];
+  function renderSources() {
+    var el = $('picker-sources');
+    if (!sources.length) {
+      el.innerHTML = '<span style="color:var(--text-secondary); font-size:.92rem;">' +
+        'No sources — every prayer in the chosen languages.</span>';
+      return;
+    }
+    el.innerHTML = sources.map(function (src, i) {
+      return '<div class="source"><strong>' + src.label + '</strong>' +
+        '<span class="count">' + src.type + ' · ' +
+        (src.codes === null ? 'all prayers' : src.codes.length + ' codes') +
+        '</span>' +
+        '<button type="button" data-src-up="' + i + '">↑</button>' +
+        '<button type="button" data-src-down="' + i + '">↓</button>' +
+        '<button type="button" data-src-remove="' + i + '">remove</button></div>';
+    }).join('');
+    el.querySelectorAll('button').forEach(function (b) {
+      var btn = /** @type {any} */ (b);
+      btn.onclick = function () {
+        var up = btn.dataset.srcUp, down = btn.dataset.srcDown,
+            rem = btn.dataset.srcRemove;
+        if (rem !== undefined) sources.splice(Number(rem), 1);
+        else if (up !== undefined && Number(up) > 0) {
+          var i = Number(up), t = sources[i - 1];
+          sources[i - 1] = sources[i]; sources[i] = t;
+        } else if (down !== undefined && Number(down) < sources.length - 1) {
+          var j = Number(down), t2 = sources[j + 1];
+          sources[j + 1] = sources[j]; sources[j] = t2;
+        }
+        renderSources(); updateCount();
+      };
+    });
+  }
+  function addSource(src) { sources.push(src); renderSources(); updateCount(); }
+  function savedLists() {
+    var hw = /** @type {any} */ (window).hwCollections;
+    return hw && hw.list ? hw.list() : [];
+  }
+  function refreshListSelect() {
+    var sel = $('picker-add-list');
+    sel.innerHTML = savedLists().map(function (c) {
+      var name = c.id === 'favorites' ? 'Favorites'
+        : c.id === 'readlater' ? 'Read later' : (c.name || c.id);
+      return '<option value="' + c.id + '">' + name +
+        ' (' + (c.items || []).length + ')</option>';
+    }).join('');
+  }
   function sameSet(a, b) {
     if (a.length !== b.length) return false;
     var set = {};
@@ -118,12 +168,16 @@
     return {
       languages: checked.length === languages.length ? 'all' : checked,
       scriptFamily: family,
-      phelpsOnly: $('picker-phelps').value.trim() || null,
+      phelpsOnly: (sources.length === 1 && sources[0].book === 'sop')
+        ? 'BH11209' : null,
+      sources: sources.slice(),
+      orderMode: (/** @type {any} */ (document.querySelector(
+        'input[name="picker-order"]:checked')) || {}).value || 'source',
       categories: cats.length ? cats : null,
       includeOrig: $('picker-orig').checked || $('picker-translit').checked,
       includeTranslit: $('picker-translit').checked,
-      groupBy: (document.querySelector(
-        'input[name="picker-groupby"]:checked') || {}).value || 'language',
+      groupBy: (/** @type {any} */ (document.querySelector(
+        'input[name="picker-groupby"]:checked')) || {}).value || 'language',
       nativeHeaders: $('picker-native').checked,
       officialOnly: $('picker-official').checked,
       formats: [format ? format.value : 'epub']
@@ -142,7 +196,23 @@
       var card = input.closest('.lang-card');
       if (card) card.classList.toggle('selected', input.checked);
     });
-    $('picker-phelps').value = sel.phelpsOnly || '';
+    sources = (sel.sources || []).map(function (x) {
+      return { type: x.type, book: x.book || null, label: x.label,
+               codes: x.codes === null ? null : (x.codes || []).slice() };
+    });
+    if (!sources.length && sel.phelpsOnly) {
+      sources = [{ type: 'book', book: 'sop',
+                   label: 'Short Obligatory Prayer', codes: ['BH11209'] }];
+    }
+    if (!sources.length && sel.officialOnly) {
+      sources = [{ type: 'book', book: 'official',
+                   label: 'Official English prayer book', codes: 'official' }];
+    }
+    document.querySelectorAll('input[name="picker-order"]').forEach(function (i) {
+      /** @type {any} */ (i).checked =
+        /** @type {any} */ (i).value === (sel.orderMode || 'source');
+    });
+    renderSources();
     document.querySelectorAll('#picker-categories input').forEach(function (i) {
       var input = /** @type {any} */ (i);
       input.checked = !!sel.categories &&
@@ -161,6 +231,18 @@
   }
 
   function estimatePrayers(sel, codes) {
+    if (sel.sources && sel.sources.length &&
+        !sel.sources.some(function (x) { return x.codes === null; })) {
+      var seen = {}, n = 0;
+      sel.sources.forEach(function (x) {
+        (x.codes === 'official' ? new Array(443) : x.codes || [])
+          .forEach(function (c, i) {
+            var k = x.codes === 'official' ? 'official' + i : c;
+            if (!seen[k]) { seen[k] = true; n++; }
+          });
+      });
+      return n * Math.max(codes.length, 1);
+    }
     if (sel.phelpsOnly) return codes.length;
     var byCode = {};
     languages.forEach(function (l) { byCode[l.code] = l.prayer_count || 0; });
@@ -338,6 +420,91 @@
       if (!$('picker-orig').checked) $('picker-translit').checked = false;
       updateCount();
     };
+    // Collection builder controls.
+    renderSources(); refreshListSelect();
+    $('picker-add-book-btn').onclick = function () {
+      var book = $('picker-add-book').value;
+      var labels = { official: 'Official English prayer book',
+        sop: 'Short Obligatory Prayer', full: 'Full prayer book',
+        healing: 'Healing prayers' };
+      addSource({ type: 'book', book: book, label: labels[book],
+        codes: book === 'full' ? null
+          : book === 'official' ? 'official'
+          : book === 'sop' ? ['BH11209'] : 'category:Healing' });
+    };
+    $('picker-add-list-btn').onclick = function () {
+      var id = $('picker-add-list').value;
+      var col = savedLists().find(function (c) { return c.id === id; });
+      if (!col) return;
+      var codes = (col.items || []).map(function (i) { return i.code; })
+        .filter(function (c) { return /^[A-Z]{2,4}[0-9]/.test(c); });
+      var name = col.id === 'favorites' ? 'Favorites'
+        : col.id === 'readlater' ? 'Read later' : (col.name || col.id);
+      addSource({ type: 'list', label: name, codes: codes });
+      $('picker-codes-note').textContent = codes.length + ' codes from ' +
+        name + ((col.items || []).length > codes.length
+          ? ' (' + ((col.items || []).length - codes.length) +
+            ' non-prayer items skipped)' : '');
+    };
+    $('picker-add-codes-btn').onclick = function () {
+      var text = $('picker-codes').value;
+      var hw = /** @type {any} */ (window).hwCollections;
+      var isProgram = /devotional\/#|https?:\/\//.test(text);
+      var codes, invalid = [];
+      if (hw && hw.parseList) {
+        codes = hw.parseList(text).map(function (i) { return i.code; })
+          .filter(function (c) { return /^[A-Z]{2,4}[0-9]/.test(c); });
+      } else {
+        var parsed = picker.parseCodes(text);
+        codes = parsed.codes; invalid = parsed.invalid;
+      }
+      if (!codes.length) {
+        $('picker-codes-note').textContent =
+          'No prayer codes found in that text.';
+        return;
+      }
+      addSource({ type: isProgram ? 'program' : 'codes',
+        label: isProgram ? 'Devotional program' : 'Prayer codes',
+        codes: codes });
+      $('picker-codes-note').textContent = codes.length + ' codes added' +
+        (invalid.length ? '; not codes: ' + invalid.join(', ') : '');
+      $('picker-codes').value = '';
+    };
+    document.querySelectorAll('input[name="picker-order"]').forEach(function (i) {
+      /** @type {any} */ (i).onchange = updateCount;
+    });
+    $('picker-save-list').onclick = function () {
+      var hw = /** @type {any} */ (window).hwCollections;
+      var codes = [];
+      sources.forEach(function (x) {
+        if (Array.isArray(x.codes)) codes = codes.concat(x.codes);
+      });
+      if (!hw || !codes.length) {
+        $('picker-share-note').textContent =
+          'Add a codes/list/program source first.';
+        return;
+      }
+      var name = prompt('Name for this list:', 'My prayer book');
+      if (!name) return;
+      var col = hw.create(name);
+      codes.forEach(function (c) { hw.add(col.id, { code: c }); });
+      refreshListSelect();
+      $('picker-share-note').textContent = 'Saved as “' + name + '”.';
+    };
+    $('picker-share').onclick = async function () {
+      var codes = [];
+      sources.forEach(function (x) {
+        if (Array.isArray(x.codes)) codes = codes.concat(x.codes);
+      });
+      var url = location.origin + '/prayers/picker/?codes=' +
+        encodeURIComponent(codes.join(','));
+      try {
+        await navigator.clipboard.writeText(url);
+        $('picker-share-note').textContent = 'Share link copied.';
+      } catch (e) {
+        $('picker-share-note').textContent = url;
+      }
+    };
     filterLangs();
     $('picker-generate').disabled = false;
     setLog('Ready: ' + presetOpts.length + ' presets, ' +
@@ -345,6 +512,13 @@
            'Pick one, tweak it, generate your book.');
     // ?autotest=lang:en&format=epub&orig=1&translit=1 — headless hook.
     var params = new URLSearchParams(location.search);
+    if (params.get('codes') && !params.get('autotest')) {
+      var shared = picker.parseCodes(params.get('codes'));
+      if (shared.codes.length) {
+        addSource({ type: 'codes', label: 'Shared prayer codes',
+                    codes: shared.codes });
+      }
+    }
     var auto = params.get('autotest');
     if (auto) {
       var i = presetOpts.findIndex(function (p) { return p.id === auto; });
@@ -360,6 +534,13 @@
       if (params.get('translit')) {
         $('picker-translit').checked = true;
         $('picker-orig').checked = true;
+      }
+      if (params.get('codes')) {
+        var parsed2 = picker.parseCodes(params.get('codes'));
+        if (parsed2.codes.length) {
+          addSource({ type: 'codes', label: 'Prayer codes',
+                      codes: parsed2.codes });
+        }
       }
       generate();
     }
@@ -464,7 +645,9 @@
       setLog('Selection: ' + codes.length + ' languages, about ' +
              estimate + ' prayers, ' + format.toUpperCase() +
              (estimate > 1000 ? ' — this can take a minute or two.' : ''));
-      if (sel.officialOnly) {
+      var needOfficial = sel.officialOnly || sel.orderMode === 'official' ||
+        (sel.sources || []).some(function (x) { return x.codes === 'official'; });
+      if (needOfficial) {
         log('Fetching the official English prayer book selection…');
         var enJson = await getJSON(DATA + 'prayers/en.json');
         sel.officialCodes = picker.bookPrayers(enJson,
@@ -476,7 +659,46 @@
           sel.officialOrder[c] = i;
         });
       }
+      if (sel.sources && sel.sources.length) {
+        var resolvedSources = [];
+        for (var si = 0; si < sel.sources.length; si++) {
+          var src = sel.sources[si];
+          if (src.codes === 'official') {
+            resolvedSources.push({ type: src.type, label: src.label,
+                                   codes: sel.officialCodes });
+          } else if (typeof src.codes === 'string' &&
+                     src.codes.indexOf('category:') === 0) {
+            var catJson = await getJSON(DATA + 'prayers/en.json');
+            var cat = src.codes.slice('category:'.length);
+            resolvedSources.push({ type: src.type, label: src.label,
+              codes: picker.bookPrayers(catJson, { categories: [cat] })
+                .map(function (p) { return p.phelps; }) });
+          } else resolvedSources.push(src);
+        }
+        var union = picker.resolveSources(resolvedSources,
+          sel.orderMode, sel.officialOrder);
+        if (!union.unrestricted) {
+          sel.codeSet = union.codes;
+          sel.codeOrder = union.codes;
+          sel.codeOrderMap = {};
+          union.codes.forEach(function (c, i) { sel.codeOrderMap[c] = i; });
+          log('Collection: ' + sel.sources.length + ' source(s), ' +
+              union.codes.length + ' prayers (duplicates merged).');
+        } else {
+          log('Collection includes the full prayer book.');
+        }
+      }
       var sections = await fetchSections(sel, codes);
+      if (sel.codeSet) {
+        var found = {};
+        sections.forEach(function (sec) {
+          sec.prayers.forEach(function (p) { found[p.phelps] = true; });
+        });
+        var unknown = sel.codeSet.filter(function (c) { return !found[c]; });
+        if (unknown.length) {
+          log('Not found in the chosen languages: ' + unknown.join(', '));
+        }
+      }
       var origByCode = null, translitFn = null;
       if (sel.includeOrig) {
         log('Fetching originals…');
@@ -485,9 +707,9 @@
       }
       if (sel.includeTranslit) {
         log('Loading transliteration…');
-        await new Promise(function (resolve) {
-          if (window.__transliterateWithDict) {
-            window.__transliterateWithDict('test', resolve);
+        await new Promise(function (/** @type {(v?: any) => void} */ resolve) {
+          if (/** @type {any} */ (window).__transliterateWithDict) {
+            /** @type {any} */ (window).__transliterateWithDict('test', resolve);
           } else resolve();
         });
         translitFn = function (text) {
@@ -503,6 +725,7 @@
         includeOrig: sel.includeOrig, includeTranslit: sel.includeTranslit,
         groupBy: sel.groupBy, nativeHeaders: sel.nativeHeaders,
         officialOrder: sel.officialOrder || null,
+        codeOrderMap: sel.codeOrderMap || null,
         origByCode: origByCode, translitFn: translitFn
       });
       if (sel.includeOrig) {

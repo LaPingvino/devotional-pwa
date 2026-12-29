@@ -444,13 +444,13 @@
 
       // Corrections 2026-12-29 (held-corpus prayer phrases):
       'إلهي': 'Il\u00E1h\u00ED', 'إلهى': 'Il\u00E1h\u00ED',
-      'الهی': 'Il\u00E1h\u00ED', 'إله': 'il\u00E1h',
-      'إلا': 'ill\u00E1', 'الا': 'ill\u00E1',
+      'إله': 'il\u00E1h',
+      'إلا': 'ill\u00E1',
       'اللهم': 'all\u00E1humma', 'اللّهم': 'all\u00E1humma',
       'المهيمن': 'al-Muhaymin', 'القيوم': 'al-Qayy\u00FAm',
       'القیوم': 'al-Qayy\u00FAm',
       'والله': "wa'll\u00E1h", 'واللّه': "wa'll\u00E1h",
-      'بالله': "bi'll\u00E1h", 'لله': "li'll\u00E1h",
+      'بالله': "bi'll\u00E1h",
       'بأنك': 'bi-annaka', 'بانک': 'bi-annaka',
       'أحد': 'a\u1E25ad', 'احد': 'a\u1E25ad',
       'قبضته': 'qab\u1E0Datihi',

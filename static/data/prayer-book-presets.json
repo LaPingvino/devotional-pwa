@@ -1,5 +1,5 @@
 {
- "comment": "Prayer-book presets are recipes, not one per language: load one, edit its parameters (languages, grouping, original/transliteration, categories), generate. Per-language books remain language-card selections and prebuilt downloads on /prayers/. Selection fields: languages (codes or \"all\"), scriptFamily, phelpsOnly, categories, includeOrig, includeTranslit, groupBy (\"language\" | \"prayer\"), nativeHeaders (category headers in each section's own language, English fallback), officialOnly (only the official English prayer book's prayer set, in its order).",
+ "comment": "Prayer-book presets are recipes, not one per language: load one, edit its parameters (languages, grouping, original/transliteration, categories), generate. Per-language books remain language-card selections and prebuilt downloads on /prayers/. Selection fields: languages (codes or \"all\"), scriptFamily, phelpsOnly, categories, includeOrig, includeTranslit, groupBy (\"language\" | \"prayer\"), nativeHeaders (category headers in each section's own language, English fallback), officialOnly (only the official English prayer book's prayer set, in its order). Sources (orthogonal collection, Joop 2026-12-29): selection.sources is a list of {type: book|codes|list|program, label, codes} combined by union/dedupe; orderMode source|official|code.",
  "presets": [
   {
    "id": "official-en-orig-translit",
@@ -16,7 +16,16 @@
     "includeTranslit": true,
     "groupBy": "language",
     "nativeHeaders": false,
-    "officialOnly": true
+    "officialOnly": true,
+    "sources": [
+     {
+      "type": "book",
+      "book": "official",
+      "label": "Official English prayer book",
+      "codes": "official"
+     }
+    ],
+    "orderMode": "source"
    }
   },
   {
@@ -35,7 +44,16 @@
     "includeTranslit": false,
     "groupBy": "prayer",
     "nativeHeaders": true,
-    "officialOnly": true
+    "officialOnly": true,
+    "sources": [
+     {
+      "type": "book",
+      "book": "official",
+      "label": "Official English prayer book",
+      "codes": "official"
+     }
+    ],
+    "orderMode": "source"
    }
   },
   {
@@ -54,7 +72,16 @@
     "includeTranslit": true,
     "groupBy": "prayer",
     "nativeHeaders": true,
-    "officialOnly": true
+    "officialOnly": true,
+    "sources": [
+     {
+      "type": "book",
+      "book": "official",
+      "label": "Official English prayer book",
+      "codes": "official"
+     }
+    ],
+    "orderMode": "source"
    }
   },
   {
@@ -72,7 +99,8 @@
     "includeTranslit": true,
     "groupBy": "language",
     "nativeHeaders": true,
-    "officialOnly": false
+    "officialOnly": false,
+    "orderMode": "source"
    }
   },
   {
@@ -91,7 +119,8 @@
     "includeTranslit": false,
     "groupBy": "language",
     "nativeHeaders": true,
-    "officialOnly": false
+    "officialOnly": false,
+    "orderMode": "source"
    }
   },
   {
@@ -107,7 +136,8 @@
     "includeTranslit": false,
     "groupBy": "prayer",
     "nativeHeaders": true,
-    "officialOnly": false
+    "officialOnly": false,
+    "orderMode": "source"
    }
   },
   {
@@ -126,7 +156,18 @@
     "includeTranslit": true,
     "groupBy": "prayer",
     "nativeHeaders": false,
-    "officialOnly": false
+    "officialOnly": false,
+    "sources": [
+     {
+      "type": "book",
+      "book": "sop",
+      "label": "Short Obligatory Prayer",
+      "codes": [
+       "BH11209"
+      ]
+     }
+    ],
+    "orderMode": "source"
    }
   },
   {
@@ -147,7 +188,16 @@
     "includeTranslit": false,
     "groupBy": "prayer",
     "nativeHeaders": true,
-    "officialOnly": false
+    "officialOnly": false,
+    "sources": [
+     {
+      "type": "book",
+      "book": "healing",
+      "label": "Healing prayers",
+      "codes": "category:Healing"
+     }
+    ],
+    "orderMode": "source"
    }
   },
   {
@@ -163,7 +213,8 @@
     "includeTranslit": false,
     "groupBy": "language",
     "nativeHeaders": true,
-    "officialOnly": false
+    "officialOnly": false,
+    "orderMode": "source"
    }
   },
   {
@@ -179,7 +230,8 @@
     "includeTranslit": false,
     "groupBy": "language",
     "nativeHeaders": true,
-    "officialOnly": false
+    "officialOnly": false,
+    "orderMode": "source"
    }
   }
  ],
