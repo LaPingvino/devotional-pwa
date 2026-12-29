@@ -107,26 +107,16 @@
   // selection: {languages: [codes]|"all", scriptFamily:
   // "latin"|"other"|null, phelpsOnly: code|null,
   // categories: [names]|null, formats: ["pdf","epub"]}
+  // Presets are recipes, not one per language (Joop 2026-12-29):
+  // a short list of meaningful books with parameters the reader
+  // edits after loading (languages, grouping, original...).
+  // Per-language books stay available as language-card selections
+  // and as prebuilt downloads on /prayers/.
   function presetList(presets, languages) {
-    var out = presets.presets.map(function (p) {
+    return presets.presets.map(function (p) {
       return { id: p.id, label: p.label, download: p.download || null,
                selection: clone(p.selection) };
     });
-    var per = presets.perLanguage;
-    languages.forEach(function (l) {
-      var sel = JSON.parse(JSON.stringify(per.selectionTemplate)
-        .replace(/\{code\}/g, l.code));
-      out.push({
-        id: per.idTemplate.replace('{code}', l.code),
-        label: per.labelTemplate.replace('{name}', l.name) + ' (' + l.code + ')',
-        download: {
-          epub: per.downloadTemplate.epub.replace('{code}', l.code),
-          pdf: per.downloadTemplate.pdf.replace('{code}', l.code)
-        },
-        selection: sel
-      });
-    });
-    return out;
   }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
 
@@ -179,9 +169,17 @@
       } else if (p.source !== BOOK_SOURCE) return false;
       if (selection.categories &&
           selection.categories.indexOf(categoryOf(p).cat) < 0) return false;
+      // Official English prayer book: only its prayer set (codes
+      // supplied by the page from en.json), in its order.
+      if (selection.officialCodes &&
+          selection.officialCodes.indexOf(p.phelps) < 0) return false;
       return true;
     });
     rows.sort(function (a, b) {
+      if (selection.officialCodes) {
+        return selection.officialCodes.indexOf(a.phelps) -
+               selection.officialCodes.indexOf(b.phelps);
+      }
       var d = categoryOf(a).order - categoryOf(b).order;
       return d !== 0 ? d : (a.phelps < b.phelps ? -1 : a.phelps > b.phelps ? 1 : 0);
     });
@@ -322,6 +320,69 @@
     });
     seenIDs = {};
     var codes = [];
+    if (opts.groupBy === 'prayer') {
+      // Group by prayer, then language: one entry per prayer
+      // (category chapter, prayer heading), original +
+      // transliteration once, then each language's text labelled.
+      var order = [], byCode = {};
+      sections.forEach(function (sec) {
+        sec.prayers.forEach(function (p) {
+          if (!byCode[p.phelps]) {
+            byCode[p.phelps] = { code: p.phelps, cat: categoryOf(p).cat,
+                                 nativeCat: p.category || '', texts: [] };
+            order.push(p.phelps);
+          }
+          byCode[p.phelps].texts.push({ sec: sec, p: p });
+        });
+      });
+      if (opts.officialOrder) {
+        order.sort(function (a, b2) {
+          return (opts.officialOrder[a] == null ? 1e9 : opts.officialOrder[a]) -
+                 (opts.officialOrder[b2] == null ? 1e9 : opts.officialOrder[b2]);
+        });
+      }
+      var lastCat = null;
+      order.forEach(function (code) {
+        var e = byCode[code];
+        if (e.cat !== lastCat) {
+          lastCat = e.cat;
+          var header = (opts.nativeHeaders && e.nativeCat) ? e.nativeCat : e.cat;
+          if (header) b.push('# ' + escapeDjot(header) + '\n\n');
+        }
+        b.push('## ' + escapeDjot(code) + '\n\n');
+        var orig = (opts.includeOrig && opts.origByCode)
+          ? opts.origByCode[code] : null;
+        var hasTranslation = e.texts.some(function (t) {
+          return ['ar', 'fa', 'orig'].indexOf(t.sec.lang) < 0;
+        });
+        if (orig && hasTranslation) {
+          origCount++;
+          var olang = orig.lang === 'fa' ? 'fa' : 'ar';
+          b.push('{.OriginalLabel}\nOriginal\n\n');
+          b.push('{.Original lang=' + olang + '}\n' +
+                 prayerBlocks(companionText(orig.text)) + '\n\n');
+          if (opts.includeTranslit && opts.translitFn) {
+            var ttext = opts.translitFn(companionText(orig.text), olang);
+            if (ttext) {
+              b.push('{.OriginalLabel}\nTransliteration\n\n');
+              b.push('{.Translit}\n' + prayerBlocks(ttext) + '\n\n');
+            }
+          }
+        }
+        e.texts.forEach(function (t) {
+          codes.push(t.sec.lang + ':' + code);
+          b.push('{.OriginalLabel}\n' +
+                 escapeDjot(t.sec.name || t.sec.lang) + '\n\n');
+          var body = prayerBlocks(t.p.text);
+          if (t.sec.lang !== opts.lang && body !== '') {
+            body = '{lang=' + t.sec.lang + '}\n' + body;
+          }
+          b.push(body + '\n\n');
+        });
+      });
+      return { dj: b.join(''), count: count, codes: codes,
+               origCount: origCount };
+    }
     sections.forEach(function (sec) {
       if (multi) b.push('# ' + escapeDjot(sec.name || sec.lang) + '\n\n');
       var catLevel = multi ? '##' : '#';
@@ -333,7 +394,14 @@
         groups[catIdx[cat]].prayers.push(p);
       });
       groups.forEach(function (g) {
-        if (g.name !== '') b.push(catLevel + ' ' + escapeDjot(g.name) + langAttr + '\n\n');
+        // Native section headers: the category name in this
+        // section's own language (held per prayer), falling back
+        // to the English structure name where none is held.
+        var header = g.name;
+        if (opts.nativeHeaders && g.prayers[0] && g.prayers[0].category) {
+          header = g.prayers[0].category;
+        }
+        if (header !== '') b.push(catLevel + ' ' + escapeDjot(header) + langAttr + '\n\n');
         g.prayers.forEach(function (p) {
           codes.push(sec.lang + ':' + p.phelps);
           var attr = '{.Meta #' + idOf(sec.lang, p.phelps);

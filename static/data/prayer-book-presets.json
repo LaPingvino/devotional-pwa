@@ -1,129 +1,167 @@
 {
- "comment": "Prayer-book presets: every current download option as a saved selection in the picker tool's selection model. A preset is data, not code: load it, tweak the selection, generate. Selection fields: languages (array of codes, or \"all\"), scriptFamily (\"latin\" | \"other\", the old split-PDF selections; English is included in both, as the old volumes had it), phelpsOnly (one prayer code in every language), categories (array, or null for all). Per-language presets are derived by the tool from /data/languages.json using perLanguage below, one preset per language book. Selection may also carry includeOrig / includeTranslit (original Arabic/Persian text, and its transliteration, printed with each translation where an original is held).",
- "perLanguage": {
-  "downloadTemplate": {
-   "epub": "prayers_{code}.epub",
-   "pdf": "prayers_{code}.pdf"
-  },
-  "idTemplate": "lang:{code}",
-  "labelTemplate": "{name}",
-  "selectionTemplate": {
-   "categories": null,
-   "formats": [
-    "pdf",
-    "epub"
-   ],
-   "languages": [
-    "{code}"
-   ],
-   "phelpsOnly": null,
-   "scriptFamily": null
-  },
-  "source": "/data/languages.json"
- },
+ "comment": "Prayer-book presets are recipes, not one per language: load one, edit its parameters (languages, grouping, original/transliteration, categories), generate. Per-language books remain language-card selections and prebuilt downloads on /prayers/. Selection fields: languages (codes or \"all\"), scriptFamily, phelpsOnly, categories, includeOrig, includeTranslit, groupBy (\"language\" | \"prayer\"), nativeHeaders (category headers in each section's own language, English fallback), officialOnly (only the official English prayer book's prayer set, in its order).",
  "presets": [
   {
-   "download": {
-    "epub": "prayers_all.epub",
-    "pdf": "prayers_all.pdf"
-   },
-   "id": "all",
-   "label": "All languages — fully merged",
-   "selection": {
-    "categories": null,
-    "formats": [
-     "pdf",
-     "epub"
-    ],
-    "languages": "all",
-    "phelpsOnly": null,
-    "scriptFamily": null
-   }
-  },
-  {
+   "id": "official-my-en-orig",
+   "label": "Official English prayer book — my language + English + original",
    "download": null,
-   "id": "latin",
-   "label": "Latin & European scripts",
    "selection": {
-    "categories": null,
-    "formats": [
-     "pdf",
-     "epub"
+    "languages": [
+     "pt",
+     "en"
     ],
-    "languages": "all",
+    "scriptFamily": null,
     "phelpsOnly": null,
-    "scriptFamily": "latin"
+    "categories": null,
+    "includeOrig": true,
+    "includeTranslit": false,
+    "groupBy": "prayer",
+    "nativeHeaders": true,
+    "officialOnly": true
    }
   },
   {
+   "id": "official-my-en-orig-translit",
+   "label": "Official English prayer book — my language + English + original & transliteration",
    "download": null,
-   "id": "other",
-   "label": "Asian & other scripts",
    "selection": {
-    "categories": null,
-    "formats": [
-     "pdf",
-     "epub"
+    "languages": [
+     "pt",
+     "en"
     ],
-    "languages": "all",
+    "scriptFamily": null,
     "phelpsOnly": null,
-    "scriptFamily": "other"
+    "categories": null,
+    "includeOrig": true,
+    "includeTranslit": true,
+    "groupBy": "prayer",
+    "nativeHeaders": true,
+    "officialOnly": true
    }
   },
   {
+   "id": "my-orig-translit",
+   "label": "My language + original & transliteration",
+   "download": null,
+   "selection": {
+    "languages": [
+     "pt"
+    ],
+    "scriptFamily": null,
+    "phelpsOnly": null,
+    "categories": null,
+    "includeOrig": true,
+    "includeTranslit": true,
+    "groupBy": "language",
+    "nativeHeaders": true,
+    "officialOnly": false
+   }
+  },
+  {
+   "id": "all-native",
+   "label": "Full prayer book, all languages, native section headers",
    "download": {
-    "epub": "prayers_sop.epub",
-    "pdf": "prayers_sop.pdf"
+    "epub": "/downloads/prayers_all.epub",
+    "pdf": "/downloads/prayers_all.pdf"
    },
+   "selection": {
+    "languages": "all",
+    "scriptFamily": null,
+    "phelpsOnly": null,
+    "categories": null,
+    "includeOrig": false,
+    "includeTranslit": false,
+    "groupBy": "language",
+    "nativeHeaders": true,
+    "officialOnly": false
+   }
+  },
+  {
+   "id": "all-by-prayer",
+   "label": "All languages grouped by prayer, then language",
+   "download": null,
+   "selection": {
+    "languages": "all",
+    "scriptFamily": null,
+    "phelpsOnly": null,
+    "categories": null,
+    "includeOrig": false,
+    "includeTranslit": false,
+    "groupBy": "prayer",
+    "nativeHeaders": true,
+    "officialOnly": false
+   }
+  },
+  {
    "id": "sop",
-   "label": "Short Obligatory Prayer — all languages",
+   "label": "Short Obligatory Prayer — all languages, by prayer",
+   "download": {
+    "epub": "/downloads/prayers_sop.epub",
+    "pdf": "/downloads/prayers_sop.pdf"
+   },
    "selection": {
-    "categories": null,
-    "formats": [
-     "pdf",
-     "epub"
-    ],
     "languages": "all",
+    "scriptFamily": null,
     "phelpsOnly": "BH11209",
-    "scriptFamily": null
+    "categories": null,
+    "includeOrig": true,
+    "includeTranslit": true,
+    "groupBy": "prayer",
+    "nativeHeaders": false,
+    "officialOnly": false
    }
   },
   {
+   "id": "healing-my-en-orig",
+   "label": "Healing — my language + English + original",
    "download": null,
-   "id": "en-orig",
-   "label": "English + original",
    "selection": {
-    "categories": null,
-    "formats": [
-     "pdf",
-     "epub"
-    ],
     "languages": [
+     "pt",
      "en"
     ],
-    "phelpsOnly": null,
     "scriptFamily": null,
+    "phelpsOnly": null,
+    "categories": [
+     "Healing"
+    ],
     "includeOrig": true,
-    "includeTranslit": false
+    "includeTranslit": false,
+    "groupBy": "prayer",
+    "nativeHeaders": true,
+    "officialOnly": false
    }
   },
   {
+   "id": "latin",
+   "label": "Latin-script languages",
    "download": null,
-   "id": "en-orig-translit",
-   "label": "English + original & transliteration",
    "selection": {
-    "categories": null,
-    "formats": [
-     "pdf",
-     "epub"
-    ],
-    "languages": [
-     "en"
-    ],
+    "languages": "all",
+    "scriptFamily": "latin",
     "phelpsOnly": null,
-    "scriptFamily": null,
-    "includeOrig": true,
-    "includeTranslit": true
+    "categories": null,
+    "includeOrig": false,
+    "includeTranslit": false,
+    "groupBy": "language",
+    "nativeHeaders": true,
+    "officialOnly": false
+   }
+  },
+  {
+   "id": "other",
+   "label": "Other-script languages",
+   "download": null,
+   "selection": {
+    "languages": "all",
+    "scriptFamily": "other",
+    "phelpsOnly": null,
+    "categories": null,
+    "includeOrig": false,
+    "includeTranslit": false,
+    "groupBy": "language",
+    "nativeHeaders": true,
+    "officialOnly": false
    }
   }
  ],

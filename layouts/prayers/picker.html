@@ -64,6 +64,27 @@
       short vowels in unvocalised text are predicted, so treat it
       as a guide, not an authority.
     </p>
+    <p>
+      Grouping:
+      <label><input type="radio" name="picker-groupby" value="language" checked>
+        by language, then prayer</label>
+      <label><input type="radio" name="picker-groupby" value="prayer">
+        by prayer, then language</label>
+    </p>
+    <p>
+      <label>
+        <input type="checkbox" id="picker-native">
+        <strong>Native section headers</strong> — category names in
+        each language's own language (English where none held)
+      </label>
+    </p>
+    <p>
+      <label>
+        <input type="checkbox" id="picker-official">
+        <strong>Official English prayer book only</strong> — its
+        prayer selection and order, in the languages chosen above
+      </label>
+    </p>
     <details>
       <summary>Categories (none ticked = all)</summary>
       <div id="picker-categories" style="display:flex; flex-wrap:wrap; gap:.3rem .8rem; margin-top:.5rem; font-size:.92rem;"></div>

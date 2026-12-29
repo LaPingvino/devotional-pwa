@@ -122,6 +122,10 @@
       categories: cats.length ? cats : null,
       includeOrig: $('picker-orig').checked || $('picker-translit').checked,
       includeTranslit: $('picker-translit').checked,
+      groupBy: (document.querySelector(
+        'input[name="picker-groupby"]:checked') || {}).value || 'language',
+      nativeHeaders: $('picker-native').checked,
+      officialOnly: $('picker-official').checked,
       formats: [format ? format.value : 'epub']
     };
   }
@@ -146,6 +150,13 @@
     });
     $('picker-translit').checked = !!sel.includeTranslit;
     $('picker-orig').checked = !!sel.includeOrig || !!sel.includeTranslit;
+    document.querySelectorAll('input[name="picker-groupby"]')
+      .forEach(function (i) {
+        /** @type {any} */ (i).checked =
+          /** @type {any} */ (i).value === (sel.groupBy || 'language');
+      });
+    $('picker-native').checked = !!sel.nativeHeaders;
+    $('picker-official').checked = !!sel.officialOnly;
     updateCount();
   }
 
@@ -453,6 +464,18 @@
       setLog('Selection: ' + codes.length + ' languages, about ' +
              estimate + ' prayers, ' + format.toUpperCase() +
              (estimate > 1000 ? ' — this can take a minute or two.' : ''));
+      if (sel.officialOnly) {
+        log('Fetching the official English prayer book selection…');
+        var enJson = await getJSON(DATA + 'prayers/en.json');
+        sel.officialCodes = picker.bookPrayers(enJson,
+          { categories: sel.categories }).map(function (p) {
+            return p.phelps;
+          });
+        sel.officialOrder = {};
+        sel.officialCodes.forEach(function (c, i) {
+          sel.officialOrder[c] = i;
+        });
+      }
       var sections = await fetchSections(sel, codes);
       var origByCode = null, translitFn = null;
       if (sel.includeOrig) {
@@ -478,6 +501,8 @@
         lang: meta.lang, date: new Date().toISOString().slice(0, 10),
         phelpsOnly: sel.phelpsOnly,
         includeOrig: sel.includeOrig, includeTranslit: sel.includeTranslit,
+        groupBy: sel.groupBy, nativeHeaders: sel.nativeHeaders,
+        officialOrder: sel.officialOrder || null,
         origByCode: origByCode, translitFn: translitFn
       });
       if (sel.includeOrig) {
