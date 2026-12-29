@@ -2,11 +2,12 @@
 <div class="main-content">
   <h1>Make your own prayer book</h1>
   <p style="color:var(--text-secondary); margin-bottom:1rem;">
-    Every ready-made download is a preset below: load one, tweak the
-    selection — languages, categories, one prayer in every language —
-    and generate the book on this device, as PDF or EPUB (for Kindle).
-    Nothing is uploaded. The first generation downloads the renderer
-    (about 7&nbsp;MB); after that it also works offline.
+    <span id="picker-total-langs">…</span> languages ·
+    every ready-made download is a preset: load one, tweak the
+    selection, and generate the book on this device, as PDF or EPUB
+    (for Kindle). Nothing is uploaded. The first generation
+    downloads the renderer (about 7&nbsp;MB); after that it also
+    works offline.
   </p>
 
   <fieldset style="border:1px solid var(--border); border-radius:6px; margin:1rem 0; padding:.8rem 1rem;">
@@ -16,36 +17,70 @@
   </fieldset>
 
   <fieldset style="border:1px solid var(--border); border-radius:6px; margin:1rem 0; padding:.8rem 1rem;">
-    <legend style="padding:0 .4rem;">Selection</legend>
-    <p>
-      Script family:
-      <label><input type="radio" name="picker-family" value="" checked> all</label>
-      <label><input type="radio" name="picker-family" value="latin"> Latin &amp; European</label>
-      <label><input type="radio" name="picker-family" value="other"> Asian &amp; other</label>
-      <span style="font-size:.9rem; color:var(--text-secondary);">(English is in both, as the old volumes had it)</span>
+    <legend style="padding:0 .4rem;">Languages</legend>
+    <p style="margin:.2rem 0 .6rem;">
+      Groups — click to add a whole collection, click again to remove it:
     </p>
+    <div id="picker-groups" style="display:flex; flex-wrap:wrap; gap:.4rem; margin-bottom:.8rem;"></div>
+    <div class="lang-controls">
+      <input type="search" id="picker-lang-filter" placeholder="Search languages…" autocomplete="off"
+             style="flex:1; min-width:180px; padding:.45rem .75rem; border:1px solid var(--border); border-radius:6px; background:var(--surface); color:var(--text); font-size:.95rem;">
+      <label class="filter-toggle" title="Hide entries with few prayers">
+        <input type="checkbox" id="picker-rich" checked>
+        <span>Many prayers only</span>
+      </label>
+      <select id="picker-min-prayers" style="padding:.4rem .6rem; border:1px solid var(--border); border-radius:6px; background:var(--surface); color:var(--text); font-size:.85rem;">
+        <option value="1">All (1+)</option>
+        <option value="2">2+ prayers</option>
+        <option value="5" selected>5+ prayers</option>
+        <option value="10">10+ prayers</option>
+        <option value="20">20+ prayers</option>
+      </select>
+      <button type="button" id="picker-all-langs">all</button>
+      <button type="button" id="picker-no-langs">none</button>
+    </div>
+    <p id="picker-lang-count" style="font-size:.85rem; color:var(--text-secondary); margin:.4rem 0;"></p>
+    <div class="lang-grid" id="picker-langs" style="max-height:22rem; overflow:auto; padding:.2rem;"></div>
+  </fieldset>
+
+  <fieldset style="border:1px solid var(--border); border-radius:6px; margin:1rem 0; padding:.8rem 1rem;">
+    <legend style="padding:0 .4rem;">With each prayer</legend>
     <p>
-      <label>One prayer in every language (Phelps code, empty = all prayers):
-        <input type="text" id="picker-phelps" size="12">
+      <label>
+        <input type="checkbox" id="picker-orig">
+        <strong>Original</strong> — Arabic/Persian text together with the translation
       </label>
     </p>
     <p>
-      <label>Categories (comma-separated, empty = all):
-        <input type="text" id="picker-categories" size="40" style="max-width:100%;">
+      <label>
+        <input type="checkbox" id="picker-translit">
+        <strong>Original + transliteration</strong> — original, its
+        transliteration, then the translation
       </label>
     </p>
-    <p>
+    <p style="font-size:.9rem; color:var(--text-secondary);">
+      Printed where an original is held for that prayer; quietly
+      absent where none is. Transliteration is a reading aid:
+      short vowels in unvocalised text are predicted, so treat it
+      as a guide, not an authority.
+    </p>
+    <details>
+      <summary>Categories (none ticked = all)</summary>
+      <div id="picker-categories" style="display:flex; flex-wrap:wrap; gap:.3rem .8rem; margin-top:.5rem; font-size:.92rem;"></div>
+    </details>
+    <details style="margin-top:.5rem;">
+      <summary>One prayer in every language</summary>
+      <p>
+        <label>Phelps code (empty = all prayers):
+          <input type="text" id="picker-phelps" size="12">
+        </label>
+      </p>
+    </details>
+    <p style="margin-top:.8rem;">
       Format:
       <label><input type="radio" name="picker-format" value="epub" checked> EPUB (Kindle)</label>
       <label><input type="radio" name="picker-format" value="pdf"> PDF</label>
     </p>
-    <p>
-      Languages <span id="picker-lang-count"></span>:
-      <input type="search" id="picker-lang-filter" placeholder="filter…">
-      <button type="button" id="picker-all-langs">all</button>
-      <button type="button" id="picker-no-langs">none</button>
-    </p>
-    <div id="picker-langs" style="max-height:16rem; overflow:auto; columns:2; font-size:.92rem;"></div>
   </fieldset>
 
   <p>
@@ -74,6 +109,23 @@
   </p>
   <p><a href="/prayers/">← All prayers and ready-made downloads</a></p>
 </div>
+<style>
+  #picker-langs .lang-card { cursor:pointer; gap:.5rem; }
+  #picker-langs .lang-card.selected {
+    border-color:#1d4e6b; outline:2px solid #1d4e6b; outline-offset:-2px;
+  }
+  #picker-langs .lang-card .tick { color:#1d4e6b; font-weight:bold; visibility:hidden; }
+  #picker-langs .lang-card.selected .tick { visibility:visible; }
+  #picker-groups button {
+    font:inherit; font-size:.88rem; padding:.35rem .7rem; cursor:pointer;
+    border:1px solid var(--border); border-radius:999px;
+    background:var(--surface); color:var(--text);
+  }
+  #picker-groups button.active {
+    border-color:#1d4e6b; outline:2px solid #1d4e6b; outline-offset:-2px;
+  }
+  #picker-groups button .count { color:var(--text-secondary); font-size:.82em; }
+</style>
 <script src="/js/picker.js"></script>
 <script src="/js/picker-page.js"></script>
 {{ partial "foot.html" . }}

@@ -94,18 +94,34 @@
     return jsonCache[url] = await r.json();
   }
 
+  var groups = [];
+  function sameSet(a, b) {
+    if (a.length !== b.length) return false;
+    var set = {};
+    a.forEach(function (c) { set[c] = true; });
+    return b.every(function (c) { return set[c]; });
+  }
   function currentSelection() {
     var checked = Array.from(document.querySelectorAll('#picker-langs input:checked'))
       .map(function (i) { return /** @type {any} */ (i).value; });
-    var cats = $('picker-categories').value.split(',')
-      .map(function (s) { return s.trim(); }).filter(Boolean);
-    var family = /** @type {any} */ (document.querySelector('input[name=picker-family]:checked'));
+    var cats = Array.from(document.querySelectorAll('#picker-categories input:checked'))
+      .map(function (i) { return /** @type {any} */ (i).value; });
     var format = /** @type {any} */ (document.querySelector('input[name=picker-format]:checked'));
+    // Script family is derived: a selection equal to the Latin or
+    // other group keeps that family's book name (preset parity).
+    var family = null;
+    groups.forEach(function (g) {
+      if ((g.id === 'latin' || g.id === 'other') && sameSet(checked, g.codes)) {
+        family = g.id;
+      }
+    });
     return {
       languages: checked.length === languages.length ? 'all' : checked,
-      scriptFamily: (family && family.value) || null,
+      scriptFamily: family,
       phelpsOnly: $('picker-phelps').value.trim() || null,
       categories: cats.length ? cats : null,
+      includeOrig: $('picker-orig').checked || $('picker-translit').checked,
+      includeTranslit: $('picker-translit').checked,
       formats: [format ? format.value : 'epub']
     };
   }
@@ -113,17 +129,23 @@
   function applySelection(sel) {
     var codes = sel.languages === 'all'
       ? languages.map(function (l) { return l.code; }) : sel.languages;
+    if (sel.scriptFamily && presets) {
+      codes = picker.resolveLanguages(presets, languages, sel);
+    }
     document.querySelectorAll('#picker-langs input').forEach(function (i) {
       var input = /** @type {any} */ (i);
       input.checked = codes.indexOf(input.value) >= 0;
-    });
-    document.querySelectorAll('input[name=picker-family]').forEach(function (r) {
-      var radio = /** @type {any} */ (r);
-      radio.checked = (radio.value || null) === (sel.scriptFamily || null) ||
-                  (radio.value === '' && !sel.scriptFamily);
+      var card = input.closest('.lang-card');
+      if (card) card.classList.toggle('selected', input.checked);
     });
     $('picker-phelps').value = sel.phelpsOnly || '';
-    $('picker-categories').value = (sel.categories || []).join(', ');
+    document.querySelectorAll('#picker-categories input').forEach(function (i) {
+      var input = /** @type {any} */ (i);
+      input.checked = !!sel.categories &&
+        sel.categories.indexOf(input.value) >= 0;
+    });
+    $('picker-translit').checked = !!sel.includeTranslit;
+    $('picker-orig').checked = !!sel.includeOrig || !!sel.includeTranslit;
     updateCount();
   }
 
@@ -138,9 +160,42 @@
     if (!presets) return;
     var sel = currentSelection();
     var resolved = picker.resolveLanguages(presets, languages, sel);
+    var shown = 0;
+    document.querySelectorAll('#picker-langs .lang-card').forEach(function (c) {
+      if (/** @type {any} */ (c).style.display !== 'none') shown++;
+    });
     $('picker-lang-count').textContent =
-      '(' + resolved.length + ' of ' + languages.length + ' languages, about ' +
-      estimatePrayers(sel, resolved) + ' prayers)';
+      'Showing ' + shown + ' of ' + languages.length + ' languages · ' +
+      'selected: ' + resolved.length + ' languages, about ' +
+      estimatePrayers(sel, resolved) + ' prayers' +
+      (sel.includeTranslit ? ', with original + transliteration'
+        : sel.includeOrig ? ', with original' : '');
+    // Group chips light up when the whole group is selected.
+    var checkedSet = {};
+    Array.from(document.querySelectorAll('#picker-langs input:checked'))
+      .forEach(function (i) { checkedSet[/** @type {any} */ (i).value] = true; });
+    document.querySelectorAll('#picker-groups button').forEach(function (b) {
+      var g = groups.find(function (x) {
+        return x.id === /** @type {any} */ (b).dataset.group;
+      });
+      /** @type {any} */ (b).classList.toggle('active',
+        !!g && g.codes.every(function (c) { return checkedSet[c]; }));
+    });
+  }
+
+  function filterLangs() {
+    var q = $('picker-lang-filter').value.toLowerCase().trim();
+    var min = $('picker-rich').checked
+      ? parseInt($('picker-min-prayers').value, 10) : 1;
+    document.querySelectorAll('#picker-langs .lang-card').forEach(function (c) {
+      var card = /** @type {any} */ (c);
+      var nameMatch = !q || card.dataset.name.indexOf(q) >= 0 ||
+                      card.dataset.code.indexOf(q) >= 0;
+      var countOk = parseInt(card.dataset.count, 10) >= min ||
+                    card.querySelector('input').checked;
+      card.style.display = (nameMatch && countOk) ? '' : 'none';
+    });
+    updateCount();
   }
 
   async function init() {
@@ -157,10 +212,66 @@
       (p.id.indexOf('lang:') === 0 ? g2 : g1).appendChild(o);
     });
     sel.appendChild(g1); sel.appendChild(g2);
-    $('picker-langs').innerHTML = languages.map(function (l) {
-      return '<label data-name="' + (l.name + ' ' + l.code).toLowerCase() + '">' +
-        '<input type="checkbox" value="' + l.code + '"> ' +
-        l.name + ' (' + l.code + ', ' + l.prayer_count + ')</label>';
+    $('picker-total-langs').textContent = String(languages.length);
+    // Language cards, modelled on /prayers/: name + prayer-count
+    // badge in a grid, search + many-prayers tier filter, the
+    // reader's language pinned first.
+    var uiLang = ((window.__uiLang || 'en') + '').toLowerCase();
+    var sorted = languages.slice().sort(function (a, b) {
+      var rank = function (l) {
+        return l.code === uiLang ? 0 : l.code === uiLang.split('-')[0] ? 1
+          : l.code === 'en' ? 2 : 3;
+      };
+      return rank(a) - rank(b) || a.name.localeCompare(b.name);
+    });
+    $('picker-langs').innerHTML = sorted.map(function (l) {
+      return '<label class="lang-card" data-name="' +
+        (l.name + ' ' + l.code).toLowerCase().replace(/"/g, '') +
+        '" data-code="' + l.code + '" data-count="' + l.prayer_count + '">' +
+        '<input type="checkbox" value="' + l.code + '" hidden>' +
+        '<span><span class="tick">✓ </span>' + l.name +
+        ' <code style="font-size:.75em; opacity:.55">' + l.code + '</code></span>' +
+        '<span class="count" dir="ltr">' + l.prayer_count + '</span></label>';
+    }).join('');
+    // Logical groups with counts: N languages · M prayers.
+    groups = picker.languageGroups(presets, languages);
+    var byCode = {};
+    languages.forEach(function (l) { byCode[l.code] = l; });
+    $('picker-groups').innerHTML = groups.map(function (g) {
+      var prayers = g.codes.reduce(function (n, c) {
+        return n + (byCode[c] ? byCode[c].prayer_count || 0 : 0);
+      }, 0);
+      return '<button type="button" data-group="' + g.id + '">' + g.label +
+        ' <span class="count">' + g.codes.length + ' languages · ' +
+        prayers + ' prayers</span></button>';
+    }).join('');
+    document.querySelectorAll('#picker-groups button').forEach(function (b) {
+      /** @type {any} */ (b).onclick = function () {
+        var g = groups.find(function (x) {
+          return x.id === /** @type {any} */ (b).dataset.group;
+        });
+        if (!g) return;
+        var inputs = Array.from(document.querySelectorAll('#picker-langs input'));
+        var allOn = g.codes.every(function (c) {
+          var i = inputs.find(function (x) {
+            return /** @type {any} */ (x).value === c;
+          });
+          return i && /** @type {any} */ (i).checked;
+        });
+        inputs.forEach(function (i) {
+          var input = /** @type {any} */ (i);
+          if (g.codes.indexOf(input.value) >= 0) input.checked = !allOn;
+          var card = input.closest('.lang-card');
+          if (card) card.classList.toggle('selected', input.checked);
+        });
+        updateCount();
+      };
+    });
+    // Categories as tickable chips (none ticked = all).
+    $('picker-categories').innerHTML = (presets.categories || []).map(function (c) {
+      return '<label><input type="checkbox" value="' +
+        c.name.replace(/"/g, '&quot;') + '"> ' + c.name +
+        ' <span style="color:var(--text-secondary)">(' + c.count + ')</span></label>';
     }).join('');
     sel.onchange = function () {
       var p = presetOpts[Number(sel.value)];
@@ -174,28 +285,54 @@
     var enIdx = presetOpts.findIndex(function (p) { return p.id === 'lang:en'; });
     sel.value = String(enIdx >= 0 ? enIdx : 0);
     sel.onchange();
-    document.querySelectorAll('#picker-langs input, input[name=picker-family]')
-      .forEach(function (i) { /** @type {any} */ (i).onchange = updateCount; });
-    $('picker-lang-filter').oninput = function (e) {
-      var q = /** @type {any} */ (e.target).value.toLowerCase();
-      document.querySelectorAll('#picker-langs label').forEach(function (l) {
-        /** @type {any} */ (l).style.display = l.getAttribute('data-name').indexOf(q) >= 0 ? '' : 'none';
-      });
+    document.querySelectorAll('#picker-langs input').forEach(function (i) {
+      /** @type {any} */ (i).onchange = function () {
+        var card = /** @type {any} */ (i).closest('.lang-card');
+        if (card) card.classList.toggle('selected', /** @type {any} */ (i).checked);
+        updateCount();
+      };
+    });
+    document.querySelectorAll('#picker-categories input').forEach(function (i) {
+      /** @type {any} */ (i).onchange = updateCount;
+    });
+    $('picker-lang-filter').oninput = filterLangs;
+    $('picker-rich').onchange = function () {
+      $('picker-min-prayers').disabled = !$('picker-rich').checked;
+      filterLangs();
     };
+    $('picker-min-prayers').onchange = filterLangs;
     $('picker-all-langs').onclick = function () {
-      document.querySelectorAll('#picker-langs input')
-        .forEach(function (i) { /** @type {any} */ (i).checked = true; });
+      document.querySelectorAll('#picker-langs input').forEach(function (i) {
+        var input = /** @type {any} */ (i);
+        input.checked = true;
+        var card = input.closest('.lang-card');
+        if (card) card.classList.add('selected');
+      });
       updateCount();
     };
     $('picker-no-langs').onclick = function () {
-      document.querySelectorAll('#picker-langs input')
-        .forEach(function (i) { /** @type {any} */ (i).checked = false; });
+      document.querySelectorAll('#picker-langs input').forEach(function (i) {
+        var input = /** @type {any} */ (i);
+        input.checked = false;
+        var card = input.closest('.lang-card');
+        if (card) card.classList.remove('selected');
+      });
       updateCount();
     };
+    $('picker-translit').onchange = function () {
+      if ($('picker-translit').checked) $('picker-orig').checked = true;
+      updateCount();
+    };
+    $('picker-orig').onchange = function () {
+      if (!$('picker-orig').checked) $('picker-translit').checked = false;
+      updateCount();
+    };
+    filterLangs();
     $('picker-generate').disabled = false;
-    setLog('Ready: ' + presetOpts.length + ' presets. ' +
+    setLog('Ready: ' + presetOpts.length + ' presets, ' +
+           languages.length + ' languages. ' +
            'Pick one, tweak it, generate your book.');
-    // ?autotest=lang:en&format=epub — headless verification hook.
+    // ?autotest=lang:en&format=epub&orig=1&translit=1 — headless hook.
     var params = new URLSearchParams(location.search);
     var auto = params.get('autotest');
     if (auto) {
@@ -207,6 +344,11 @@
           var radio = /** @type {any} */ (r);
           radio.checked = radio.value === fmt;
         });
+      }
+      if (params.get('orig')) $('picker-orig').checked = true;
+      if (params.get('translit')) {
+        $('picker-translit').checked = true;
+        $('picker-orig').checked = true;
       }
       generate();
     }
@@ -290,11 +432,16 @@
       if (!codes.length) throw new Error('No languages selected.');
       var format = sel.formats[0];
       var estimate = estimatePrayers(sel, codes);
+      // Companions add roughly half again (original held for
+      // about half the English book; transliteration likewise).
+      var effective = Math.round(estimate *
+        (sel.includeTranslit ? 2 : sel.includeOrig ? 1.5 : 1));
       // Size guard, from measured render times (English, 446
       // prayers: ~7 s EPUB here; all-languages did not finish in
       // 280 s). Big selections belong to the ready-made downloads.
-      if (estimate > 2500) {
-        setLog('That selection is about ' + estimate + ' prayers — ' +
+      if (effective > 2500) {
+        setLog('That selection is about ' + estimate + ' prayers' +
+          (sel.includeOrig ? ' plus originals' : '') + ' — ' +
           'too large to render in a browser tab. Use the ready-made ' +
           'all-languages download instead (EPUB, or the PDF joined ' +
           'from parts), or narrow the selection.');
@@ -307,12 +454,36 @@
              estimate + ' prayers, ' + format.toUpperCase() +
              (estimate > 1000 ? ' — this can take a minute or two.' : ''));
       var sections = await fetchSections(sel, codes);
+      var origByCode = null, translitFn = null;
+      if (sel.includeOrig) {
+        log('Fetching originals…');
+        origByCode = picker.origIndex(
+          await getJSON(DATA + 'prayers/orig.json'));
+      }
+      if (sel.includeTranslit) {
+        log('Loading transliteration…');
+        await new Promise(function (resolve) {
+          if (window.__transliterateWithDict) {
+            window.__transliterateWithDict('test', resolve);
+          } else resolve();
+        });
+        translitFn = function (text) {
+          return window.__transliterate
+            ? window.__transliterate(text).text : '';
+        };
+      }
       var meta = picker.bookMeta(sel, codes, langNames);
       var book = picker.assemble({
         sections: sections, title: meta.title, subtitle: meta.subtitle,
         lang: meta.lang, date: new Date().toISOString().slice(0, 10),
-        phelpsOnly: sel.phelpsOnly
+        phelpsOnly: sel.phelpsOnly,
+        includeOrig: sel.includeOrig, includeTranslit: sel.includeTranslit,
+        origByCode: origByCode, translitFn: translitFn
       });
+      if (sel.includeOrig) {
+        log('Original printed with ' + book.origCount + ' of ' +
+            book.count + ' prayers (held originals only).');
+      }
       if (!book.count) throw new Error('Selection matches no prayers.');
       log('Assembled ' + book.count + ' prayers.');
       var fonts = { familyFonts: [], scriptFonts: [] };
@@ -376,7 +547,7 @@
       /** @type {any} */ (window).__pickerDone = { name: a.download, size: result.bytes.byteLength,
                               pages: result.pages || 0,
                               ms: Math.round(performance.now() - t0),
-                              count: book.count };
+                              count: book.count, origCount: book.origCount };
       log('Done: ' + a.download + ', ' +
           Math.round(result.bytes.byteLength / 1024) + ' KB' +
           (result.pages ? ', ' + result.pages + ' pages' : '') + ', ' +

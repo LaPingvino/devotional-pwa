@@ -100,6 +100,9 @@
         var isWaw = (c === '\u0648');
         var isYa = (c === '\u064A' || c === '\u06CC');
         i++;
+        if (c === '\u0626' && !(i < n && (V[chars[i]] !== undefined || chars[i] === '\u0627'))) {
+          base = "'i"; // malá'ikih, sá'il
+        }
         // Check if waw/ya act as long vowels
         // Trigger when: preceded by matching vowel, OR preceded by consonant with no vowel
         // (implied kasra/damma). Only if they do NOT have their own following vowel mark.
@@ -113,6 +116,10 @@
           }
           cur += '\u00FA'; // ú
           prevBase = ''; prevVowel = '';
+          continue;
+        }
+        if (isYa && prevVowel === '\u00E1' && !nextIsTashkeel) {
+          cur += 'y'; prevBase = 'y'; prevVowel = '';
           continue;
         }
         if (isYa && (prevVowel === 'i' || (prevVowel === '' && prevBase)) && !nextIsTashkeel) {
@@ -164,7 +171,13 @@
               result.pop();
             }
             cur += '\u00E1';
-            prevBase = base; prevVowel = '';
+            prevBase = base; prevVowel = '\u00E1';
+          } else if (isAlif && prevBase && !vowel && base === 'a') {
+            // Alif after a consonant is long á (kitáb, tamám,
+            // dústán); word-initial alif (article, hamza carrier)
+            // keeps plain a. Vocalized short vowel handled above.
+            cur += '\u00E1';
+            prevBase = base; prevVowel = '\u00E1';
           } else {
             cur += base;
             prevBase = base;
@@ -250,7 +263,7 @@
       } else {
         consRun++;
         out.push({t: u, p: false});
-        var atStart = (consRun === 1 && (k === 0 || (k > 0 && isBreaker(units[k - 1]))));
+        var atStart = (consRun === 1 && k === 0); // only word-initial clusters (dústán, not dúsatán)
         if ((consRun >= 2 || atStart) && k + 1 < units.length) {
           var next = units[k + 1];
           if (next && !isBreaker(next)) {
@@ -316,7 +329,7 @@
       'الهی': 'Il\u00E1h\u00ED',
       'الاهی': 'Il\u00E1h\u00ED',
       'ربی': 'Rabb\u00ED',
-      'یا': 'Y\u00E1',
+      'یا': 'y\u00E1', 'يا': 'y\u00E1',
       // Short ambiguous words — only unvocalized defaults
       // (vocalized text uses tashkeel directly)
       'ان': 'inna', // unpointed default
@@ -366,8 +379,8 @@
       'بهاءالابهى': 'Bah\u00E1\'u\'l-Abh\u00E1',
       'یابهاءالابهی': 'Y\u00E1 Bah\u00E1\'u\'l-Abh\u00E1',
       'یابهاءالابهى': 'Y\u00E1 Bah\u00E1\'u\'l-Abh\u00E1',
-      'العالمین': 'al-\'\u00C1lam\u00EDn',
-      'العالمين': 'al-\'\u00C1lam\u00EDn',
+      'العالمین': 'al-\u02BB\u00C1lam\u00EDn',
+      'العالمين': 'al-\u02BB\u00C1lam\u00EDn',
       'لله': 'li\'ll\u00E1h',
       'رب': 'Rabb',
       'ربک': 'Rabbika',
@@ -392,7 +405,7 @@
       'خدا': 'Khud\u00E1',
       'پروردگار': 'Parvardig\u00E1r',
       // Common Persian words
-      'ای': 'Ay', 'این': '\u00EDn', 'آن': '\u00E1n',
+      'ای': 'ay', 'این': '\u00EDn', 'آن': '\u00E1n',
       'است': 'ast', 'نیست': 'n\u00EDst',
       'در': 'dar', 'بر': 'bar', 'هر': 'har',
       'شو': 'shav', 'شد': 'shud', 'شده': 'shudih',
@@ -428,13 +441,125 @@
       'شأن': 'sha\'n', 'شأنه': 'sha\'nih',
       'العظمه': 'al-\'A\u1E93amih',
       'الاقتدار': 'al-Iqtid\u00E1r',
+
+      // Corrections 2026-12-29 (held-corpus prayer phrases):
+      'إلهي': 'Il\u00E1h\u00ED', 'إلهى': 'Il\u00E1h\u00ED',
+      'الهی': 'Il\u00E1h\u00ED', 'إله': 'il\u00E1h',
+      'إلا': 'ill\u00E1', 'الا': 'ill\u00E1',
+      'اللهم': 'all\u00E1humma', 'اللّهم': 'all\u00E1humma',
+      'المهيمن': 'al-Muhaymin', 'القيوم': 'al-Qayy\u00FAm',
+      'القیوم': 'al-Qayy\u00FAm',
+      'والله': "wa'll\u00E1h", 'واللّه': "wa'll\u00E1h",
+      'بالله': "bi'll\u00E1h", 'لله': "li'll\u00E1h",
+      'بأنك': 'bi-annaka', 'بانک': 'bi-annaka',
+      'أحد': 'a\u1E25ad', 'احد': 'a\u1E25ad',
+      'قبضته': 'qab\u1E0Datihi',
+      'شیء': "shay'", 'شيء': "shay'",
+      'به': 'bih', 'که': 'kih', 'نه': 'nah',
+      'خدای': 'Khud\u00E1y', 'خداوند': 'Khud\u00E1vand',
+      'مهربان': 'mihrab\u00E1n',
+      'استقامت': 'istiq\u00E1mat',
+      'ملائکه': "mal\u00E1'ikih", 'ملائكة': "mal\u00E1'ikih",
+      'منما': 'manam\u00E1', 'نمایند': 'nam\u00E1yand',
+      'توئی': "t\u00FA'\u00ED", 'تویی': "t\u00FA'\u00ED",
+      'توانا': 'tav\u00E1n\u00E1', 'قادر': 'q\u00E1dir',
+      'تمام': 'tam\u00E1m',
+      'بد': 'bad', 'مشنو': 'mashnaw', 'مبین': 'mab\u00EDn',
+      'مکن': 'makun', 'عویل': '\u02BBaw\u00EDl',
+      'برمیار': 'bar-may\u00E1r', 'نشنوی': 'nashnav\u00ED',
+      'عیب': '\u02BBayb', 'بزرگ': 'buzurg',
+      'ننماید': 'nanam\u00E1yad', 'ذلت': 'dhillat',
+      'مپسند': 'mapasand', 'چهره': 'chihrih',
+      'نگشاید': 'nagush\u00E1yad', 'دل': 'dil', 'قلب': 'qalb',
+      'طاهر': '\u1E6D\u00E1hir', 'صدر': '\u1E63adr',
+      'خاطر': 'kh\u00E1\u1E6Dir', 'منزه': 'munazzah',
+      'عمر': '\u02BBumr', 'اقل': 'aqall', 'آنی': '\u00E1ni',
+      'محسوبست': 'ma\u1E25s\u00FAbast', 'فارغ': 'f\u00E1righ',
+      'جسد': 'jasad', 'فانی': 'f\u00E1n\u00ED',
+      'معانی': 'ma\u02BB\u00E1n\u00ED', 'راجع': 'r\u00E1ji\u02BB',
+      'شوی': 'shav\u00ED', 'مقر': 'maqarr',
+      'رفیق': 'raf\u00EDq', 'عرشی': '\u02BBarsh\u00ED',
+      'فراغت': 'far\u00E1ghat', 'فردوس': 'firdaws',
+      'مردم': 'mardum', 'ذلیل': 'dhal\u00EDl',
+ 'عبادة': '\u02BBib\u00E1dah', 'عرفان': '\u02BBirf\u00E1n', 'قدرت': 'qudrat', 'قوت': 'quwwat', 'عجز': '\u02BBajz', 'ضعف': '\u1E0Da\u02BBf', 'اقتدار': 'iqtid\u00E1r', 'غناء': 'ghin\u00E1\'', 'غنآء': 'ghin\u00E1\'', 'لاإله': 'l\u00E1 il\u00E1ha', 'يامن': 'y\u00E1 man', 'یامن': 'y\u00E1 man',
     };
     for (var k in terms) KNOWN[normalizeKnownKey(k)] = terms[k];
   })();
 
+
+  // Prefix/suffix analysis (2026-12-29): و/ب/ل/ف + known stem and
+  // pronoun/possessive suffixes, so وعبادتك = wa-'ibádatika and
+  // لعرفانك = li-'irfánika instead of w'bádatk / l'irfánika.
+  function stemTranslit(stem) {
+    var k = normalizeKnownKey(stem);
+    if (KNOWN[k]) return KNOWN[k];
+    if (vowelDict && vowelDict[normalizeKey(stem)]) {
+      return transliterate(stem).text.replace(/^[A-Z\u00C1\u00CD\u00DA]/,
+        function (c) { return c.toLowerCase(); });
+    }
+    return null;
+  }
+  function tryAffix(part, isPersian) {
+    var prefixes = { '\u0648': 'wa', '\u0628': 'bi', '\u0644': 'li', '\u0641': 'fa' };
+    var pre = prefixes[part[0]];
+    if (pre && part.length > 3) {
+      var rest = part.slice(1);
+      if (/^\u0627\u0644/.test(rest)) { // article liaison: wa'l-kitáb
+        var rt = transliterate(rest).text;
+        rt = rt.replace(/^al-/, "'l-").replace(/^a(?=[a-z\u1E25\u1E63\u1E0D\u1E6D\u1E93])/, "'");
+        return pre + rt;
+      }
+      var ra = tryAffix(rest, isPersian);
+      if (ra !== null) return pre + '-' + ra;
+      var rs = stemTranslit(rest);
+      if (rs !== null) return pre + '-' + rs;
+    }
+    var suffixes = [
+      ['\u0646\u064A', 'an\u00ED'], ['\u0646\u06CC', 'an\u00ED'],
+      ['\u0646\u0627', 'n\u00E1'], ['\u0647\u0645', 'hum'],
+      ['\u0643\u0645', 'kum'], ['\u06A9\u0645', 'kum'],
+      ['\u0647\u0627', 'h\u00E1'],
+      ['\u0643', 'ika'], ['\u06A9', 'ika'],
+      ['\u0647', 'hu'], ['\u064A', '\u00ED'], ['\u06CC', '\u00ED'],
+      ['\u062A', 'at']
+    ];
+    for (var i = 0; i < suffixes.length; i++) {
+      var suf = suffixes[i][0];
+      if (part.length <= suf.length + 1 || part.slice(-suf.length) !== suf) continue;
+      var stem = part.slice(0, -suf.length);
+      if (suf === '\u062A' && !/[\u0646\u0645]$/.test(stem)) continue;
+      if ((suf === '\u064A' || suf === '\u06CC') && stem.length < 3) continue;
+      var st = stemTranslit(stem);
+      if (st === null && /\u062A$/.test(stem)) {
+        st = stemTranslit(stem.slice(0, -1) + '\u0629'); // عبادتك <- عبادة
+        if (st !== null) st = st.replace(/h$/, 't');
+      }
+      if (st === null && suf === '\u062A' && stem.length >= 4) {
+        st = transliterate(stem).text.replace(/^[A-Z]/,
+          function (c) { return c.toLowerCase(); });
+      }
+      if (st === null) continue;
+      if (/\u0629$/.test(stem)) st = st.replace(/h$/, 't'); // tá' marbúta construct
+      var join = suffixes[i][1];
+      if (/[aiu]$/.test(st) && /^[aiu]/.test(join)) {
+        // khalaqta + ní (not khalaqtaaní); karam + at (dict stem
+        // karami loses its case vowel before a vowel-initial suffix)
+        if (join === 'an\u00ED') join = 'n\u00ED';
+        else st = st.replace(/[aiu]$/, '');
+      }
+      return st + join;
+    }
+    return null;
+  }
+
   // Main transliterate: returns {text: string, html: string}
   // html has <span class="vp"> around predicted vowels
   function transliterate(text) {
+    text = text.replace(/\u0644\u0627 \u0625\u0644\u0647/g, '\u0644\u0627\u0625\u0644\u0647')
+               .replace(/[\u064A\u06CC]\u0627 \u0645\u0646/g, '\u064A\u0627\u0645\u0646');
+    var tashkeelCount = (text.match(/[\u064B-\u0652\u0670]/g) || []).length;
+    var isPersianText = /[\u067E\u0686\u0698\u06AF\u06CC\u06A9]/.test(text) &&
+      tashkeelCount < text.length * 0.05; // vocalised Arabic in fa orthography stays Arabic (wa, not va)
     // Split into Arabic words and non-Arabic segments
     var parts = text.match(/[\u0621-\u065F\u0670-\u06FF\u0640]+|[^\u0621-\u065F\u0670-\u06FF\u0640]+/g);
     if (!parts) return {text: '', html: ''};
@@ -447,7 +572,20 @@
         // Check known-word map (always — curated entries are reliable)
         var knownKey = normalizeKnownKey(part);
         if (KNOWN[knownKey]) {
-          allSegs.push({t: KNOWN[knownKey], p: false});
+          var kt = KNOWN[knownKey];
+          // Persian ezafe written with final ی: Khudáy-i mihrabán
+          if (isPersianText && /\u0627\u06CC$/.test(part) && part.length > 2 &&
+              pi < parts.length - 1 && /\u00E1y$/.test(kt)) kt += '-i';
+          allSegs.push({t: kt, p: false});
+          continue;
+        }
+        if (part === '\u0648') { // standalone conjunction
+          allSegs.push({t: isPersianText ? 'va' : 'wa', p: false});
+          continue;
+        }
+        var affixed = tryAffix(part, isPersianText);
+        if (affixed !== null) {
+          allSegs.push({t: affixed, p: false});
           continue;
         }
         var hasVowelMarks = /[\u064E\u064F\u0650\u064B\u064C\u064D\u0670]/.test(part);
@@ -477,7 +615,9 @@
             }
           }
           if (found) {
-            toTranslit = found;
+            // Dictionary forms carry their corpus context's final
+            // tanwín/shadda (maḥrúmun, aḥadda); pausal form drops it.
+            toTranslit = found.replace(/[\u064B\u064C\u064D\u0651]+$/, '');
             predicted = true;
           }
         } else if (hasVowelMarks) {
@@ -540,15 +680,15 @@
     s = s.replace(/\u00E1\u00E1/g, '\u00E1');
     // Liaison: word ending in vowel + space + Alláh → 'lláh (Arabic waṣl)
     s = s.replace(/([aeiou\u00E1\u00ED\u00FA]) All\u00E1h/g, '$1\'ll\u00E1h');
-    // Liaison: word ending in consonant + i + space + al-X → 'l-X (genitive construct)
-    s = s.replace(/i (al-)/g, 'i\'$1');
+    // (No i + al- liaison: it broke definite sequences like
+    // al-Muhaymin al-Qayyúm into al-muhaymini'l-qayyúm.)
     // Word-initial hamza: 'a/'i at word start → a/i (hamza is silent initially)
     s = s.replace(/(^|[ \n])'([aiu])/g, '$1$2');
     // Also after al- prefix: al'a → al-a (hamza after definite article)
     s = s.replace(/al'([aiu\u00E1\u00ED\u00FA])/g, 'al-$1');
     // But mid-word glottal stop after wa- prefix stays: wa'anta (not waanta)
     // Capitalize start of sentences (after . ! ? or start of string)
-    s = s.replace(/(^|[.!?]\s*)([a-z\u00E1\u00ED\u00FA\u1E00-\u1EFF\u02BB])/g, function(m, pre, ch) {
+    s = s.replace(/(^|[.!?]\s*|\n)([a-z\u00E1\u00ED\u00FA\u1E00-\u1EFF\u02BB])/g, function(m, pre, ch) {
       return pre + ch.toUpperCase();
     });
     return s;

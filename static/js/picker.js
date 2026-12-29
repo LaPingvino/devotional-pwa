@@ -77,6 +77,24 @@
     'color = "#595959"',
     'space-after = "10pt"',
     '',
+    '[styles.paragraph.Original]',
+    'based-on = "Normal"',
+    'space-after = "4pt"',
+    '',
+    '[styles.paragraph.Translit]',
+    'based-on = "Normal"',
+    'italic = true',
+    'color = "#444444"',
+    'space-after = "8pt"',
+    '',
+    '[styles.paragraph.OriginalLabel]',
+    'based-on = "Normal"',
+    'size = 8.5',
+    'bold = true',
+    'color = "#1d4e6b"',
+    'space-after = "2pt"',
+    'keep-with-next = true',
+    '',
     '[styles.paragraph.BookCount]',
     'based-on = "Normal"',
     'size = 11',
@@ -201,6 +219,64 @@
     return out.join('\n\n');
   }
 
+
+  // Logical language groups, derived from site data (script
+  // families from presets, rtl flag + prayer_count from
+  // languages.json). Selectable as units in the picker UI; counts
+  // (languages, prayers) are computed by the page.
+  function languageGroups(presets, languages) {
+    var codes = languages.map(function (l) { return l.code; });
+    var other = {};
+    presets.scriptFamilies.other.forEach(function (c) { other[c] = true; });
+    function pick(fn) { return languages.filter(fn).map(function (l) { return l.code; }); }
+    return [
+      { id: 'all', label: 'All languages', codes: codes },
+      { id: 'latin', label: 'Latin & European scripts',
+        codes: pick(function (l) { return !other[l.code] || l.code === 'en'; }) },
+      { id: 'other', label: 'Asian & other scripts',
+        codes: pick(function (l) { return !!other[l.code] || l.code === 'en'; }) },
+      { id: 'rtl', label: 'Right-to-left',
+        codes: pick(function (l) { return l.rtl; }) },
+      { id: 'originals', label: 'Originals (Arabic, Persian, Original)',
+        codes: pick(function (l) { return ['ar', 'fa', 'orig'].indexOf(l.code) >= 0; }) },
+      { id: 'many100', label: '100+ prayers',
+        codes: pick(function (l) { return (l.prayer_count || 0) >= 100; }) },
+      { id: 'many20', label: '20+ prayers',
+        codes: pick(function (l) { return (l.prayer_count || 0) >= 20; }) }
+    ];
+  }
+
+  // origIndex: /data/prayers/orig.json -> {code: {text, lang}}.
+  // The orig collection is already principled (original-language
+  // rows only, fa-labelled Arabic originals included, lang badge
+  // ar/fa). One row per code: bahaiprayers.net first (the book
+  // source), then longest text.
+  var ORIG_SOURCE_ORDER = ['bahaiprayers.net', 'reference.bahai.org',
+    'bahai.org', 'bahaiprayers.app', 'inba-typed'];
+  function origIndex(json) {
+    var byCode = {};
+    (json.prayers || []).forEach(function (p) {
+      if (!p.phelps || !p.text) return;
+      var cur = byCode[p.phelps];
+      var rank = ORIG_SOURCE_ORDER.indexOf(p.source);
+      if (rank < 0) rank = ORIG_SOURCE_ORDER.length;
+      if (!cur || rank < cur.rank ||
+          (rank === cur.rank && p.text.length > cur.text.length)) {
+        byCode[p.phelps] = { text: p.text, lang: p.lang || 'ar', rank: rank };
+      }
+    });
+    Object.keys(byCode).forEach(function (k) { delete byCode[k].rank; });
+    return byCode;
+  }
+
+  // Companion original/transliteration text: strip book markers
+  // (# headings, * verse, ! note) to plain paragraphs.
+  function companionText(text) {
+    return sanitizeText(text).split('\n').map(function (line) {
+      return line.trim().replace(/^#{1,3} /, '').replace(/^[*!] /, '');
+    }).join('\n');
+  }
+
   // assemble: sections [{lang, name, prayers}] -> {dj, count, codes}
   // codes is the ordered "lang:CODE" list, for verification.
   function assemble(opts) {
@@ -231,7 +307,7 @@
     if (opts.subtitle) b.push('{.BookSub}\n' + escapeDjot(opts.subtitle) + '\n\n');
     b.push('{.BookCount}\n' + count + ' prayers · holywritings.net\n\n');
 
-    var seenIDs = {}, firstID = {};
+    var seenIDs = {}, firstID = {}, origCount = 0;
     function idOf(lang, phelps) {
       var base = (lang + '-' + phelps).toLowerCase();
       seenIDs[base] = (seenIDs[base] || 0) + 1;
@@ -264,6 +340,30 @@
           if (sec.lang !== opts.lang) attr += ' lang=' + sec.lang;
           attr += '}';
           b.push(attr + '\n' + escapeDjot(p.phelps) + '\n\n');
+          // Original together with the translation: original
+          // first, then its transliteration, then the translation.
+          // Quietly absent where no original is held (counted in
+          // origCount so the page can say how many carry one).
+          var orig = (opts.includeOrig && opts.origByCode &&
+                      ['ar', 'fa', 'orig'].indexOf(sec.lang) < 0)
+            ? opts.origByCode[p.phelps] : null;
+          if (orig && companionText(orig.text) !== companionText(p.text)) {
+            origCount++;
+            var olang = orig.lang === 'fa' ? 'fa' : 'ar';
+            // Plain "Original": fa-labelled rows may carry the
+            // Arabic original, so a language name would mislead.
+            b.push('{.OriginalLabel}\nOriginal\n\n');
+            var obody = prayerBlocks(companionText(orig.text));
+            b.push('{.Original lang=' + olang + '}\n' + obody + '\n\n');
+            if (opts.includeTranslit && opts.translitFn) {
+              var ttext = opts.translitFn(companionText(orig.text), olang);
+              if (ttext) {
+                b.push('{.OriginalLabel}\nTransliteration\n\n');
+                b.push('{.Translit}\n' +
+                       prayerBlocks(ttext) + '\n\n');
+              }
+            }
+          }
           var body = prayerBlocks(p.text);
           if (sec.lang !== opts.lang && body !== '') body = '{lang=' + sec.lang + '}\n' + body;
           b.push(body + '\n\n');
@@ -296,7 +396,7 @@
         });
       });
     });
-    return { dj: b.join(''), count: count, codes: codes };
+    return { dj: b.join(''), count: count, codes: codes, origCount: origCount };
   }
 
   // bookMeta: title/subtitle/lang/filename stem for a selection.
@@ -308,17 +408,26 @@
     }
     if (langCodes.length === 1) {
       var c = langCodes[0];
-      return { title: title, subtitle: langNames[c] || c, lang: c,
-               stem: 'prayers_' + c };
+      var sfx = selection.includeTranslit ? ' + original & transliteration'
+        : selection.includeOrig ? ' + original' : '';
+      var ssfx = selection.includeTranslit ? '_orig_translit'
+        : selection.includeOrig ? '_orig' : '';
+      return { title: title, subtitle: (langNames[c] || c) + sfx, lang: c,
+               stem: 'prayers_' + c + ssfx };
     }
+    var suffix = selection.includeTranslit ? ' + original & transliteration'
+      : selection.includeOrig ? ' + original' : '';
+    var stemSuffix = selection.includeTranslit ? '_orig_translit'
+      : selection.includeOrig ? '_orig' : '';
+    if (langCodes.length === 1) { /* handled above */ }
     var names = langCodes.map(function (c) { return langNames[c] || c; });
     return {
       title: title,
-      subtitle: names.length <= 3 ? names.join(' + ')
-        : langCodes.length + ' languages',
+      subtitle: (names.length <= 3 ? names.join(' + ')
+        : langCodes.length + ' languages') + suffix,
       lang: langCodes.indexOf('en') >= 0 ? 'en' : (langCodes[0] || 'en'),
-      stem: selection.scriptFamily ? 'prayers_all_' + selection.scriptFamily
-        : (selection.languages === 'all' ? 'prayers_all' : 'prayers_custom')
+      stem: (selection.scriptFamily ? 'prayers_all_' + selection.scriptFamily
+        : (selection.languages === 'all' ? 'prayers_all' : 'prayers_custom')) + stemSuffix
     };
   }
 
@@ -329,6 +438,9 @@
     bookPrayers: bookPrayers,
     categoryOf: categoryOf,
     assemble: assemble,
+    languageGroups: languageGroups,
+    origIndex: origIndex,
+    companionText: companionText,
     bookMeta: bookMeta,
     escapeDjot: escapeDjot,
     prayerBlocks: prayerBlocks

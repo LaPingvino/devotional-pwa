@@ -1,1 +1,451 @@
-{"comment":"Prayer-book presets: every current download option as a saved selection in the picker tool's selection model. A preset is data, not code: load it, tweak the selection, generate. Selection fields: languages (array of codes, or \"all\"), scriptFamily (\"latin\" | \"other\", the old split-PDF selections; English is included in both, as the old volumes had it), phelpsOnly (one prayer code in every language), categories (array, or null for all). Per-language presets are derived by the tool from /data/languages.json using perLanguage below, one preset per language book.","perLanguage":{"downloadTemplate":{"epub":"prayers_{code}.epub","pdf":"prayers_{code}.pdf"},"idTemplate":"lang:{code}","labelTemplate":"{name}","selectionTemplate":{"categories":null,"formats":["pdf","epub"],"languages":["{code}"],"phelpsOnly":null,"scriptFamily":null},"source":"/data/languages.json"},"presets":[{"download":{"epub":"prayers_all.epub","pdf":"prayers_all.pdf"},"id":"all","label":"All languages — fully merged","selection":{"categories":null,"formats":["pdf","epub"],"languages":"all","phelpsOnly":null,"scriptFamily":null}},{"download":null,"id":"latin","label":"Latin & European scripts","selection":{"categories":null,"formats":["pdf","epub"],"languages":"all","phelpsOnly":null,"scriptFamily":"latin"}},{"download":null,"id":"other","label":"Asian & other scripts","selection":{"categories":null,"formats":["pdf","epub"],"languages":"all","phelpsOnly":null,"scriptFamily":"other"}},{"download":{"epub":"prayers_sop.epub","pdf":"prayers_sop.pdf"},"id":"sop","label":"Short Obligatory Prayer — all languages","selection":{"categories":null,"formats":["pdf","epub"],"languages":"all","phelpsOnly":"BH11209","scriptFamily":null}}],"scriptFamilies":{"alsoInBoth":["en"],"comment":"Languages in the \"other\" family; every other language is \"latin\". English is included in both families. Same split gen_pdf.go used for the old combined PDFs.","other":["ar","fa","ur","ug","kas","snd","pus","ckb","bal","brh","tuk","pan-b","raj-b","zh-Hans","zh-Hant","ja","ko","hi","mr","ne","san","mr-b","bho-b","bho-d","gbm","gbm-b","raj","raj-c","raj-d","unr","unr-b","unr-c","gon","kfy","kru","ory-b","bn","ben","ben-b","ben-c","ta","te","lmn","ml","kn","tcy","gu","dng","pa","pan","si","sin","th","lo","km","my","he","am","ti","hy","ory","kxu","bod","dv"]},"selectionModel":{"categories":"array of category names, or null for all","formats":["pdf","epub"],"languages":"array of language codes, or \"all\"","phelpsOnly":"phelps code or null","scriptFamily":"\"latin\" | \"other\" | null"},"version":1}
+{
+ "comment": "Prayer-book presets: every current download option as a saved selection in the picker tool's selection model. A preset is data, not code: load it, tweak the selection, generate. Selection fields: languages (array of codes, or \"all\"), scriptFamily (\"latin\" | \"other\", the old split-PDF selections; English is included in both, as the old volumes had it), phelpsOnly (one prayer code in every language), categories (array, or null for all). Per-language presets are derived by the tool from /data/languages.json using perLanguage below, one preset per language book. Selection may also carry includeOrig / includeTranslit (original Arabic/Persian text, and its transliteration, printed with each translation where an original is held).",
+ "perLanguage": {
+  "downloadTemplate": {
+   "epub": "prayers_{code}.epub",
+   "pdf": "prayers_{code}.pdf"
+  },
+  "idTemplate": "lang:{code}",
+  "labelTemplate": "{name}",
+  "selectionTemplate": {
+   "categories": null,
+   "formats": [
+    "pdf",
+    "epub"
+   ],
+   "languages": [
+    "{code}"
+   ],
+   "phelpsOnly": null,
+   "scriptFamily": null
+  },
+  "source": "/data/languages.json"
+ },
+ "presets": [
+  {
+   "download": {
+    "epub": "prayers_all.epub",
+    "pdf": "prayers_all.pdf"
+   },
+   "id": "all",
+   "label": "All languages — fully merged",
+   "selection": {
+    "categories": null,
+    "formats": [
+     "pdf",
+     "epub"
+    ],
+    "languages": "all",
+    "phelpsOnly": null,
+    "scriptFamily": null
+   }
+  },
+  {
+   "download": null,
+   "id": "latin",
+   "label": "Latin & European scripts",
+   "selection": {
+    "categories": null,
+    "formats": [
+     "pdf",
+     "epub"
+    ],
+    "languages": "all",
+    "phelpsOnly": null,
+    "scriptFamily": "latin"
+   }
+  },
+  {
+   "download": null,
+   "id": "other",
+   "label": "Asian & other scripts",
+   "selection": {
+    "categories": null,
+    "formats": [
+     "pdf",
+     "epub"
+    ],
+    "languages": "all",
+    "phelpsOnly": null,
+    "scriptFamily": "other"
+   }
+  },
+  {
+   "download": {
+    "epub": "prayers_sop.epub",
+    "pdf": "prayers_sop.pdf"
+   },
+   "id": "sop",
+   "label": "Short Obligatory Prayer — all languages",
+   "selection": {
+    "categories": null,
+    "formats": [
+     "pdf",
+     "epub"
+    ],
+    "languages": "all",
+    "phelpsOnly": "BH11209",
+    "scriptFamily": null
+   }
+  },
+  {
+   "download": null,
+   "id": "en-orig",
+   "label": "English + original",
+   "selection": {
+    "categories": null,
+    "formats": [
+     "pdf",
+     "epub"
+    ],
+    "languages": [
+     "en"
+    ],
+    "phelpsOnly": null,
+    "scriptFamily": null,
+    "includeOrig": true,
+    "includeTranslit": false
+   }
+  },
+  {
+   "download": null,
+   "id": "en-orig-translit",
+   "label": "English + original & transliteration",
+   "selection": {
+    "categories": null,
+    "formats": [
+     "pdf",
+     "epub"
+    ],
+    "languages": [
+     "en"
+    ],
+    "phelpsOnly": null,
+    "scriptFamily": null,
+    "includeOrig": true,
+    "includeTranslit": true
+   }
+  }
+ ],
+ "scriptFamilies": {
+  "alsoInBoth": [
+   "en"
+  ],
+  "comment": "Languages in the \"other\" family; every other language is \"latin\". English is included in both families. Same split gen_pdf.go used for the old combined PDFs.",
+  "other": [
+   "ar",
+   "fa",
+   "ur",
+   "ug",
+   "kas",
+   "snd",
+   "pus",
+   "ckb",
+   "bal",
+   "brh",
+   "tuk",
+   "pan-b",
+   "raj-b",
+   "zh-Hans",
+   "zh-Hant",
+   "ja",
+   "ko",
+   "hi",
+   "mr",
+   "ne",
+   "san",
+   "mr-b",
+   "bho-b",
+   "bho-d",
+   "gbm",
+   "gbm-b",
+   "raj",
+   "raj-c",
+   "raj-d",
+   "unr",
+   "unr-b",
+   "unr-c",
+   "gon",
+   "kfy",
+   "kru",
+   "ory-b",
+   "bn",
+   "ben",
+   "ben-b",
+   "ben-c",
+   "ta",
+   "te",
+   "lmn",
+   "ml",
+   "kn",
+   "tcy",
+   "gu",
+   "dng",
+   "pa",
+   "pan",
+   "si",
+   "sin",
+   "th",
+   "lo",
+   "km",
+   "my",
+   "he",
+   "am",
+   "ti",
+   "hy",
+   "ory",
+   "kxu",
+   "bod",
+   "dv"
+  ]
+ },
+ "selectionModel": {
+  "categories": "array of category names, or null for all",
+  "formats": [
+   "pdf",
+   "epub"
+  ],
+  "languages": "array of language codes, or \"all\"",
+  "phelpsOnly": "phelps code or null",
+  "scriptFamily": "\"latin\" | \"other\" | null"
+ },
+ "version": 1,
+ "categories": [
+  {
+   "name": "Additional Prayers Revealed by Bahá’u’lláh",
+   "count": 11
+  },
+  {
+   "name": "Additional Prayers Revealed by ‘Abdu’l‑Bahá",
+   "count": 8
+  },
+  {
+   "name": "Additional Tablets and Extracts from Tablets Revealed by Bahá’u’lláh",
+   "count": 14
+  },
+  {
+   "name": "Aid and Assistance",
+   "count": 12
+  },
+  {
+   "name": "America",
+   "count": 5
+  },
+  {
+   "name": "Ascension of Bahá’u’lláh",
+   "count": 4
+  },
+  {
+   "name": "Bahá’í Reference Library",
+   "count": 27
+  },
+  {
+   "name": "Birth of Bahá’u’lláh",
+   "count": 3
+  },
+  {
+   "name": "Birth of The Báb",
+   "count": 2
+  },
+  {
+   "name": "Canada",
+   "count": 3
+  },
+  {
+   "name": "Children",
+   "count": 32
+  },
+  {
+   "name": "Declaration of the Báb",
+   "count": 3
+  },
+  {
+   "name": "Departed",
+   "count": 10
+  },
+  {
+   "name": "Detachment",
+   "count": 12
+  },
+  {
+   "name": "Enlightenment",
+   "count": 1
+  },
+  {
+   "name": "Evening",
+   "count": 3
+  },
+  {
+   "name": "Families",
+   "count": 5
+  },
+  {
+   "name": "Fire Tablet",
+   "count": 1
+  },
+  {
+   "name": "Firmness in the Covenant",
+   "count": 6
+  },
+  {
+   "name": "Forgiveness",
+   "count": 14
+  },
+  {
+   "name": "Fund",
+   "count": 1
+  },
+  {
+   "name": "Gatherings",
+   "count": 11
+  },
+  {
+   "name": "Guidance",
+   "count": 3
+  },
+  {
+   "name": "Hands of the Cause",
+   "count": 1
+  },
+  {
+   "name": "Healing",
+   "count": 7
+  },
+  {
+   "name": "Humanity",
+   "count": 5
+  },
+  {
+   "name": "Huqúqu'lláh",
+   "count": 2
+  },
+  {
+   "name": "Intercalary Days",
+   "count": 1
+  },
+  {
+   "name": "Journey",
+   "count": 2
+  },
+  {
+   "name": "Justice",
+   "count": 1
+  },
+  {
+   "name": "Long Obligatory Prayer",
+   "count": 1
+  },
+  {
+   "name": "Marriage",
+   "count": 5
+  },
+  {
+   "name": "Marriage Compilation August 2023",
+   "count": 11
+  },
+  {
+   "name": "Martyrdom of the Báb",
+   "count": 6
+  },
+  {
+   "name": "Martyrs and their families",
+   "count": 1
+  },
+  {
+   "name": "Medium Obligatory Prayer",
+   "count": 1
+  },
+  {
+   "name": "Morning",
+   "count": 3
+  },
+  {
+   "name": "Naw-Rúz",
+   "count": 5
+  },
+  {
+   "name": "Nearness to God",
+   "count": 6
+  },
+  {
+   "name": "Praise and Gratitude",
+   "count": 10
+  },
+  {
+   "name": "Protection",
+   "count": 11
+  },
+  {
+   "name": "Ridván",
+   "count": 18
+  },
+  {
+   "name": "Sacrifice",
+   "count": 6
+  },
+  {
+   "name": "Service",
+   "count": 2
+  },
+  {
+   "name": "Short Obligatory Prayer",
+   "count": 1
+  },
+  {
+   "name": "Spiritual Assembly",
+   "count": 3
+  },
+  {
+   "name": "Spiritual Growth",
+   "count": 19
+  },
+  {
+   "name": "Steadfastness",
+   "count": 10
+  },
+  {
+   "name": "Tablet of Ahmad",
+   "count": 1
+  },
+  {
+   "name": "Tablet of the Holy Mariner",
+   "count": 1
+  },
+  {
+   "name": "Tablets of Visitation",
+   "count": 2
+  },
+  {
+   "name": "Tablets of the Divine Plan",
+   "count": 7
+  },
+  {
+   "name": "Teaching",
+   "count": 13
+  },
+  {
+   "name": "Tests and Difficulties",
+   "count": 12
+  },
+  {
+   "name": "The Fast",
+   "count": 11
+  },
+  {
+   "name": "Triumph of the Cause",
+   "count": 10
+  },
+  {
+   "name": "Unity",
+   "count": 3
+  },
+  {
+   "name": "Women",
+   "count": 14
+  },
+  {
+   "name": "Youth",
+   "count": 4
+  }
+ ]
+}
