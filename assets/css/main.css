@@ -133,6 +133,12 @@ input[type="button"][hidden],
 .btn-refresh,
 .abha-btn { padding: 0; }
 
+/* A fieldset's automatic minimum size is its content's, so one
+   wide control (a select with long options) stretches the whole
+   fieldset past a phone viewport and clips the text inside it.
+   Let fieldsets shrink; controls cap at their container. */
+fieldset { min-width: 0; min-inline-size: 0; }
+
 /* Bare form controls match the buttons next to them. */
 select,
 textarea,
@@ -148,6 +154,7 @@ input[type="url"] {
   border: 1px solid var(--border);
   border-radius: 6px;
   padding: .42rem .6rem;
+  max-width: 100%;
 }
 select:focus-visible,
 textarea:focus-visible,

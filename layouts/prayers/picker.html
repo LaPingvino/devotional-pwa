@@ -172,6 +172,12 @@
   <p><a href="/prayers/">← All prayers and ready-made downloads</a></p>
 </div>
 <style>
+  /* Status lines carry long preset names and share/code tokens:
+     wrap them inside the fieldset at phone widths, never clip. */
+  #picker-active-preset, #picker-preset-note, #picker-preset-blanks,
+  #picker-codes-note, #picker-share-note, #picker-lang-count,
+  #picker-log { overflow-wrap:anywhere; }
+  #picker-preset { width:100%; }
   #picker-langs .lang-card { cursor:pointer; gap:.5rem; }
   #picker-langs .lang-card.selected {
     border-color:#1d4e6b; outline:2px solid #1d4e6b; outline-offset:-2px;
