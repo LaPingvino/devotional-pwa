@@ -114,11 +114,29 @@
   // and as prebuilt downloads on /prayers/.
   function presetList(presets, languages) {
     return presets.presets.map(function (p) {
-      return { id: p.id, label: p.label, download: p.download || null,
+      return { id: p.id, label: p.label, template: p.template || null,
+               params: p.params || [], download: p.download || null,
                selection: clone(p.selection) };
     });
   }
   function clone(o) { return JSON.parse(JSON.stringify(o)); }
+
+  // Fill-in-the-blank preset parameters (Joop 2026-12-29): $key
+  // tokens in selection.languages are replaced by the chosen
+  // value (e.g. $myLanguage -> "nl"), duplicates merged, order
+  // kept. Returns a new selection; the preset stays untouched.
+  function applyPresetParams(selection, values) {
+    var sel = clone(selection);
+    if (Array.isArray(sel.languages)) {
+      var seen = {}, out = [];
+      sel.languages.forEach(function (c) {
+        var v = c.charAt(0) === '$' ? (values[c.slice(1)] || c) : c;
+        if (!seen[v]) { seen[v] = true; out.push(v); }
+      });
+      sel.languages = out;
+    }
+    return sel;
+  }
 
   // resolveLanguages: selection -> ordered language codes.
   // Order is languages.json order (the prebuilt combined/SOP order).
@@ -555,6 +573,7 @@
   return {
     BOOK_SOURCE: BOOK_SOURCE,
     presetList: presetList,
+    applyPresetParams: applyPresetParams,
     resolveLanguages: resolveLanguages,
     bookPrayers: bookPrayers,
     categoryOf: categoryOf,

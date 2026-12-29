@@ -95,6 +95,51 @@
   }
 
   var groups = [];
+  // Active preset + its filled blanks (Joop 2026-12-29): the whole
+  // picker reflects the preset; any diverging manual change marks
+  // it modified instead of silently still claiming the preset.
+  var activePreset = null, presetValues = {}, presetSnapshot = null;
+  function snapshotOf(sel) {
+    var langs = sel.languages === 'all' ? 'all'
+      : sel.languages.slice().sort();
+    return JSON.stringify({
+      languages: langs, scriptFamily: sel.scriptFamily || null,
+      phelpsOnly: sel.phelpsOnly || null,
+      sources: (sel.sources || []).map(function (x) {
+        return [x.type, x.book || '', x.label,
+                x.codes === null ? null
+                  : Array.isArray(x.codes) ? x.codes.slice().sort()
+                  : x.codes];
+      }),
+      orderMode: sel.orderMode || 'source',
+      categories: sel.categories ? sel.categories.slice().sort() : null,
+      includeOrig: !!sel.includeOrig,
+      includeTranslit: !!sel.includeTranslit,
+      groupBy: sel.groupBy || 'language',
+      nativeHeaders: !!sel.nativeHeaders,
+      officialOnly: !!sel.officialOnly,
+      formats: sel.formats || ['epub']
+    });
+  }
+  function presetTitle() {
+    if (!activePreset) return '';
+    var t = activePreset.template || activePreset.label;
+    (activePreset.params || []).forEach(function (param) {
+      var v = presetValues[param.key];
+      t = t.split('{' + param.key + '}').join(langNames[v] || v || param.label);
+    });
+    return t;
+  }
+  function refreshActiveNote(sel) {
+    var el = $('picker-active-preset');
+    if (!el || !activePreset) return;
+    var modified = presetSnapshot !== null &&
+      snapshotOf(sel || currentSelection()) !== presetSnapshot;
+    el.textContent = (modified ? 'Modified from preset: ' : 'Active preset: ') +
+      presetTitle() +
+      (modified ? ' — custom selection' : '');
+    el.style.color = modified ? 'var(--accent-dark)' : 'var(--ink)';
+  }
   // Orthogonal collection sources (Joop 2026-12-29): union of
   // book / codes / saved list / program sources; see picker.js.
   var sources = [];
@@ -108,7 +153,10 @@
     el.innerHTML = sources.map(function (src, i) {
       return '<div class="source"><strong>' + src.label + '</strong>' +
         '<span class="count">' + src.type + ' · ' +
-        (src.codes === null ? 'all prayers' : src.codes.length + ' codes') +
+        (src.codes === null ? 'all prayers'
+          : src.codes === 'official' ? 'official selection'
+          : Array.isArray(src.codes) ? src.codes.length + ' codes'
+          : src.codes) +
         '</span>' +
         '<button type="button" data-src-up="' + i + '">↑</button>' +
         '<button type="button" data-src-down="' + i + '">↓</button>' +
@@ -235,7 +283,7 @@
         !sel.sources.some(function (x) { return x.codes === null; })) {
       var seen = {}, n = 0;
       sel.sources.forEach(function (x) {
-        (x.codes === 'official' ? new Array(443) : x.codes || [])
+        (x.codes === 'official' ? Array.from({ length: 443 }) : x.codes || [])
           .forEach(function (c, i) {
             var k = x.codes === 'official' ? 'official' + i : c;
             if (!seen[k]) { seen[k] = true; n++; }
@@ -252,6 +300,7 @@
   function updateCount() {
     if (!presets) return;
     var sel = currentSelection();
+    refreshActiveNote(sel);
     var resolved = picker.resolveLanguages(presets, languages, sel);
     var shown = 0;
     document.querySelectorAll('#picker-langs .lang-card').forEach(function (c) {
@@ -289,6 +338,71 @@
       card.style.display = (nameMatch && countOk) ? '' : 'none';
     });
     updateCount();
+  }
+
+  function defaultParamValue(param) {
+    var ui = ((window.__uiLang || navigator.language || 'en') + '')
+      .toLowerCase().split('-')[0];
+    var held = languages.some(function (l) { return l.code === ui; });
+    if (held && ui !== 'en') return ui;
+    return param.default || 'pt';
+  }
+  function renderBlanks() {
+    var el = $('picker-preset-blanks');
+    el.innerHTML = '';
+    if (!activePreset || !(activePreset.params || []).length) return;
+    var tmpl = activePreset.template || activePreset.label;
+    var parts = tmpl.split(/(\{\w+\})/);
+    parts.forEach(function (part) {
+      var m = part.match(/^\{(\w+)\}$/);
+      if (!m) {
+        el.appendChild(document.createTextNode(part));
+        return;
+      }
+      var param = activePreset.params.find(function (x) {
+        return x.key === m[1];
+      });
+      if (!param) { el.appendChild(document.createTextNode(part)); return; }
+      var select = document.createElement('select');
+      select.setAttribute('aria-label', param.label);
+      select.style.maxWidth = 'min(22rem, 100%)';
+      languages.filter(function (l) {
+        return !/-translit$/.test(l.code) && l.code !== 'orig';
+      }).slice().sort(function (a, b) {
+        return a.name.localeCompare(b.name);
+      }).forEach(function (l) {
+        var o = document.createElement('option');
+        o.value = l.code;
+        o.textContent = l.name + ' (' + l.prayer_count + ' prayers)';
+        select.appendChild(o);
+      });
+      select.value = presetValues[param.key];
+      select.onchange = function () {
+        presetValues[param.key] = select.value;
+        activatePreset(false);
+      };
+      el.appendChild(select);
+    });
+  }
+  function activatePreset(resetValues) {
+    if (!activePreset) return;
+    if (resetValues) {
+      presetValues = {};
+      (activePreset.params || []).forEach(function (param) {
+        presetValues[param.key] = defaultParamValue(param);
+      });
+    }
+    renderBlanks();
+    applySelection(picker.applyPresetParams(
+      activePreset.selection, presetValues));
+    presetSnapshot = snapshotOf(currentSelection());
+    refreshActiveNote();
+    $('picker-preset-note').innerHTML = activePreset.download
+      ? 'Ready-made download: <a href="/downloads/' +
+        activePreset.download.epub.replace(/^\/downloads\//, '') + '">EPUB</a>' +
+        ' · <a href="/downloads/' + activePreset.download.pdf.replace(/^\/downloads\//, '') + '">PDF</a>' +
+        ' — or tweak the selection below and make your own.'
+      : 'No ready-made file for this selection; make it here.';
   }
 
   async function init() {
@@ -367,13 +481,8 @@
         ' <span style="color:var(--text-secondary)">(' + c.count + ')</span></label>';
     }).join('');
     sel.onchange = function () {
-      var p = presetOpts[Number(sel.value)];
-      applySelection(p.selection);
-      $('picker-preset-note').innerHTML = p.download
-        ? 'Ready-made download: <a href="/downloads/' + p.download.epub + '">EPUB</a>' +
-          ' · <a href="/downloads/' + p.download.pdf + '">PDF</a>' +
-          ' — or tweak the selection below and make your own.'
-        : 'No ready-made file for this selection; make it here.';
+      activePreset = presetOpts[Number(sel.value)];
+      activatePreset(true);
     };
     var enIdx = presetOpts.findIndex(function (p) { return p.id === 'lang:en'; });
     sel.value = String(enIdx >= 0 ? enIdx : 0);
@@ -473,6 +582,12 @@
     document.querySelectorAll('input[name="picker-order"]').forEach(function (i) {
       /** @type {any} */ (i).onchange = updateCount;
     });
+    document.querySelectorAll('input[name="picker-groupby"], ' +
+      'input[name="picker-format"]').forEach(function (i) {
+      /** @type {any} */ (i).onchange = updateCount;
+    });
+    $('picker-native').onchange = updateCount;
+    $('picker-official').onchange = updateCount;
     $('picker-save-list').onclick = function () {
       var hw = /** @type {any} */ (window).hwCollections;
       var codes = [];
@@ -519,6 +634,23 @@
                     codes: shared.codes });
       }
     }
+    // ?preset=<id>&myLanguage=<code> — deep link to a filled preset.
+    var presetParam = params.get('preset');
+    if (presetParam) {
+      var pi = presetOpts.findIndex(function (p) {
+        return p.id === presetParam;
+      });
+      if (pi >= 0) {
+        sel.value = String(pi);
+        activePreset = presetOpts[pi];
+        activatePreset(true);
+        var ml = params.get('myLanguage');
+        if (ml && presetValues.myLanguage !== undefined) {
+          presetValues.myLanguage = ml;
+          activatePreset(false);
+        }
+      }
+    }
     var auto = params.get('autotest');
     if (auto) {
       var i = presetOpts.findIndex(function (p) { return p.id === auto; });
@@ -542,7 +674,11 @@
                       codes: parsed2.codes });
         }
       }
-      generate();
+      if (params.get('tweak') === 'orig') {
+        $('picker-orig').checked = false;
+        $('picker-translit').checked = false;
+        updateCount();
+      } else generate();
     }
   }
 

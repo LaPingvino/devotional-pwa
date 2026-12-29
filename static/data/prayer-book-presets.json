@@ -1,5 +1,5 @@
 {
- "comment": "Prayer-book presets are recipes, not one per language: load one, edit its parameters (languages, grouping, original/transliteration, categories), generate. Per-language books remain language-card selections and prebuilt downloads on /prayers/. Selection fields: languages (codes or \"all\"), scriptFamily, phelpsOnly, categories, includeOrig, includeTranslit, groupBy (\"language\" | \"prayer\"), nativeHeaders (category headers in each section's own language, English fallback), officialOnly (only the official English prayer book's prayer set, in its order). Sources (orthogonal collection, Joop 2026-12-29): selection.sources is a list of {type: book|codes|list|program, label, codes} combined by union/dedupe; orderMode source|official|code.",
+ "comment": "Prayer-book presets are recipes, not one per language: load one, edit its parameters (languages, grouping, original/transliteration, categories), generate. Per-language books remain language-card selections and prebuilt downloads on /prayers/. Selection fields: languages (codes or \"all\"), scriptFamily, phelpsOnly, categories, includeOrig, includeTranslit, groupBy (\"language\" | \"prayer\"), nativeHeaders (category headers in each section's own language, English fallback), officialOnly (only the official English prayer book's prayer set, in its order). Sources (orthogonal collection, Joop 2026-12-29): selection.sources is a list of {type: book|codes|list|program, label, codes} combined by union/dedupe; orderMode source|official|code. Preset parameters: params lists fill-in-the-blank values (type language); $key tokens in selection.languages are substituted with the chosen value; template is the label with {key} blanks.",
  "presets": [
   {
    "id": "official-en-orig-translit",
@@ -31,10 +31,12 @@
   {
    "id": "official-my-en-orig",
    "label": "Official English prayer book — my language + English + original",
+   "template": "Official English prayer book in {myLanguage} + English + original",
+   "params": [{"key": "myLanguage", "label": "my language", "type": "language", "default": "pt"}],
    "download": null,
    "selection": {
     "languages": [
-     "pt",
+     "$myLanguage",
      "en"
     ],
     "scriptFamily": null,
@@ -59,10 +61,12 @@
   {
    "id": "official-my-en-orig-translit",
    "label": "Official English prayer book — my language + English + original & transliteration",
+   "template": "Official English prayer book in {myLanguage} + English + original & transliteration",
+   "params": [{"key": "myLanguage", "label": "my language", "type": "language", "default": "pt"}],
    "download": null,
    "selection": {
     "languages": [
-     "pt",
+     "$myLanguage",
      "en"
     ],
     "scriptFamily": null,
@@ -87,10 +91,12 @@
   {
    "id": "my-orig-translit",
    "label": "My language + original & transliteration",
+   "template": "{myLanguage} + original & transliteration",
+   "params": [{"key": "myLanguage", "label": "my language", "type": "language", "default": "pt"}],
    "download": null,
    "selection": {
     "languages": [
-     "pt"
+     "$myLanguage"
     ],
     "scriptFamily": null,
     "phelpsOnly": null,
@@ -173,10 +179,12 @@
   {
    "id": "healing-my-en-orig",
    "label": "Healing — my language + English + original",
+   "template": "Healing in {myLanguage} + English + original",
+   "params": [{"key": "myLanguage", "label": "my language", "type": "language", "default": "pt"}],
    "download": null,
    "selection": {
     "languages": [
-     "pt",
+     "$myLanguage",
      "en"
     ],
     "scriptFamily": null,
