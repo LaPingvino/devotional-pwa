@@ -60,9 +60,26 @@ npx -y @typescript/native-preview --noEmit
 echo "Generating i18n bundle..."
 go run scripts/gen_i18n.go --dolt-dir ./bahaiwritings
 
-# Install fonttools for font subsetting (reduces embedded font size in PDFs significantly)
-pip install fonttools 2>/dev/null || pip3 install fonttools 2>/dev/null || true
-echo "fonttools: $(pyftsubset --version 2>&1 || echo 'not available (PDFs will use full fonts)')"
+# Prayer books are made with InQuire (scripts/gen_prayer_books.go),
+# which needs Go >= 1.26. PRAYER_BOOKS=old falls back to the gofpdf
+# generator (scripts/gen_pdf.go, kept for one release) with its
+# fonttools subsetting.
+if [ "$PRAYER_BOOKS" = "old" ]; then
+  pip install fonttools 2>/dev/null || pip3 install fonttools 2>/dev/null || true
+  echo "fonttools: $(pyftsubset --version 2>&1 || echo 'not available (PDFs will use full fonts)')"
+else
+  go_version=$(go version | sed -E 's/.*go([0-9]+\.[0-9]+).*/\1/')
+  case "$go_version" in
+    1.2[6-9]*|1.[3-9][0-9]*|[2-9].*) ;;
+    *)
+      echo "Go $go_version is too old for InQuire (needs >= 1.26); installing..."
+      curl -fsSL https://go.dev/dl/go1.26.0.linux-amd64.tar.gz -o /tmp/go.tar.gz
+      mkdir -p "$HOME/go-sdk" && tar -C "$HOME/go-sdk" -xzf /tmp/go.tar.gz
+      export PATH="$HOME/go-sdk/go/bin:$PATH"
+      go version
+      ;;
+  esac
+fi
 
 # Download additional Noto fonts for non-Latin scripts (CJK, Indic, SE Asian, etc.)
 # These are too large to keep in the repo but essential for the Asian/Other PDF.
@@ -117,39 +134,43 @@ download_font "NotoSerifTibetan-Regular.ttf" \
 download_font "NotoSansThaana-Regular.ttf" \
   "$NOTO_BASE/NotoSansThaana/full/ttf/NotoSansThaana-Regular.ttf"
 echo "Fonts in fonts/: $(ls fonts/*.ttf fonts/*.otf 2>/dev/null | wc -l) files"
+# InQuire finds fonts through the system/user font dirs, not ./fonts:
+# install the same set there (NotoSerif + NotoNaskhArabic from the repo,
+# the downloaded script fonts above). A failed download above already
+# warned; here a missing font dir is loud.
+mkdir -p "$HOME/.local/share/fonts"
+cp fonts/*.ttf fonts/*.otf "$HOME/.local/share/fonts/" 2>/dev/null || true
+ls "$HOME/.local/share/fonts/" | wc -l
 
-# Generate per-language PDFs and EPUBs using gofpdf (pure Go, ~2 min for all languages)
-# NotoSerif + NotoNaskhArabic in repo; other scripts downloaded above.
+# Generate prayer books: per-language, combined volumes, Short
+# Obligatory Prayer. Filenames are the contract the prayer pages link.
+# InQuire route keeps each book's .dj source in static/downloads/src/.
 echo "Generating prayer book PDFs and EPUBs..."
 mkdir -p static/downloads
-go run scripts/gen_pdf.go \
-  --db ./bahaiwritings \
-  --lang all \
-  --both \
-  --font-dir ./fonts \
-  --out-dir ./static/downloads \
-  --phelps-base-url /phelps/
-
-# Generate combined all-languages PDFs and EPUB (Latin/European + Asian/Other + all)
-echo "Generating combined all-languages PDF and EPUB..."
-go run scripts/gen_pdf.go \
-  --db ./bahaiwritings \
-  --lang all \
-  --combined \
-  --both \
-  --font-dir ./fonts \
-  --out-dir ./static/downloads \
-  --phelps-base-url /phelps/
-
-# Generate Short Obligatory Prayer in all languages
-echo "Generating Short Obligatory Prayer (BH11209) all-languages document..."
-go run scripts/gen_pdf.go \
-  --db ./bahaiwritings \
-  --phelps-only BH11209 \
-  --both \
-  --font-dir ./fonts \
-  --out-dir ./static/downloads \
-  --phelps-base-url /phelps/
+if [ "$PRAYER_BOOKS" = "old" ]; then
+  go run scripts/gen_pdf.go --db ./bahaiwritings --lang all --both \
+    --font-dir ./fonts --out-dir ./static/downloads --phelps-base-url /phelps/
+  go run scripts/gen_pdf.go --db ./bahaiwritings --lang all --combined --both \
+    --font-dir ./fonts --out-dir ./static/downloads --phelps-base-url /phelps/
+  go run scripts/gen_pdf.go --db ./bahaiwritings --phelps-only BH11209 --both \
+    --font-dir ./fonts --out-dir ./static/downloads --phelps-base-url /phelps/
+else
+  go run scripts/gen_prayer_books.go --db ./bahaiwritings --lang all \
+    --out-dir ./static/downloads --src-dir ./prayer-book-src
+  # Combined volumes: the all-languages EPUB via InQuire; the split
+  # PDFs stay on the old generator for now — InQuire's renderer ran
+  # out of memory on the 9,133-prayer Latin volume and its per-word
+  # content streams extrapolate far past the 25 MiB file limit.
+  go run scripts/gen_prayer_books.go --db ./bahaiwritings --lang all --combined \
+    --out-dir ./static/downloads --src-dir ./prayer-book-src --epub-only
+  go run scripts/gen_pdf.go --db ./bahaiwritings --lang all --combined --both \
+    --font-dir ./fonts --out-dir ./static/downloads --phelps-base-url /phelps/
+  # gen_pdf --combined also rewrites prayers_all.epub; restore InQuire's.
+  go run scripts/gen_prayer_books.go --db ./bahaiwritings --lang all --combined \
+    --out-dir ./static/downloads --src-dir ./prayer-book-src --epub-only
+  go run scripts/gen_prayer_books.go --db ./bahaiwritings --phelps-only BH11209 \
+    --out-dir ./static/downloads --src-dir ./prayer-book-src
+fi
 
 echo "PDF/EPUB generation complete: $(ls static/downloads/*.pdf 2>/dev/null | wc -l) PDFs"
 
