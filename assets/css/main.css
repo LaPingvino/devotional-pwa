@@ -1377,6 +1377,7 @@ p { margin-bottom: .5rem; }
 .translit-toggle:hover { background: rgba(255,255,255,.4); }
 .translit-toggle.active { background: #fff; color: var(--accent); border-color: #fff; }
 .translit-line .vp { opacity: .45; }
+.dg { text-decoration: underline; text-underline-offset: .15em; }
 .prayer-text .translit-line {
   margin: -.4rem 0 .8rem;
   padding: .2rem .75rem;

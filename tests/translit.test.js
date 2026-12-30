@@ -59,4 +59,39 @@ describe('translit.js', () => {
   test.each(CASES)('%s', (input, want) => {
     expect(window.__transliterate(input).text).toBe(want);
   });
+
+  // Underlined digraphs (Bahá'í print convention): configurable,
+  // off by default; plain text uses combining low line U+0332,
+  // HTML uses a span. Digraph = one Arabic/Persian letter
+  // (sh kh gh ch zh th dh), incl. capitalised and assimilated
+  // article forms; accidental s+h across a morpheme boundary
+  // (tashíl, تسهيل) stays plain via the exception list.
+  const U = '\u0332';
+  const UNDERLINE_CASES = [
+    ['شمس', `S${U}h${U}amsu`],
+    ['الشمس', `As${U}h${U}-s${U}h${U}amsi`],
+    ['خدا', `Kh${U}udá`.replace('Kh', `K${U}h`)],
+    ['چشم', `C${U}h${U}ashm`.replace('ash', `as${U}h${U}`)],
+    ['ذلیل', `Dh${U}alíl`.replace('Dh', `D${U}h`)],
+    ['تسهیل', 'Tashíl'],
+  ];
+  test.each(UNDERLINE_CASES)('underline %s', (input, want) => {
+    expect(window.__transliterate(input,
+      { underlineDigraphs: true }).text).toBe(want);
+  });
+
+  test('underline off by default, byte-identical', () => {
+    const input = 'الشمس و خدا';
+    expect(window.__transliterate(input).text)
+      .toBe(window.__transliterate(input,
+        { underlineDigraphs: false }).text);
+    expect(window.__transliterate(input).text).not.toContain(U);
+  });
+
+  test('underline html uses span, no combining marks', () => {
+    const r = window.__transliterate('شمس',
+      { underlineDigraphs: true });
+    expect(r.html).toContain('<span class="dg">Sh</span>');
+    expect(r.html).not.toContain(U);
+  });
 });

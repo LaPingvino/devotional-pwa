@@ -224,6 +224,7 @@
       categories: cats.length ? cats : null,
       includeOrig: $('picker-orig').checked || $('picker-translit').checked,
       includeTranslit: $('picker-translit').checked,
+      underlineDigraphs: $('picker-underline-digraphs').checked,
       groupBy: (/** @type {any} */ (document.querySelector(
         'input[name="picker-groupby"]:checked')) || {}).value || 'language',
       nativeHeaders: $('picker-native').checked,
@@ -267,6 +268,7 @@
         sel.categories.indexOf(input.value) >= 0;
     });
     $('picker-translit').checked = !!sel.includeTranslit;
+    $('picker-underline-digraphs').checked = !!sel.underlineDigraphs;
     $('picker-orig').checked = !!sel.includeOrig || !!sel.includeTranslit;
     document.querySelectorAll('input[name="picker-groupby"]')
       .forEach(function (i) {
@@ -528,7 +530,17 @@
       updateCount();
     };
     $('picker-orig').onchange = function () {
-      if (!$('picker-orig').checked) $('picker-translit').checked = false;
+      if (!$('picker-orig').checked) {
+        $('picker-translit').checked = false;
+        $('picker-underline-digraphs').checked = false;
+      }
+      updateCount();
+    };
+    $('picker-underline-digraphs').onchange = function () {
+      if ($('picker-underline-digraphs').checked) {
+        $('picker-translit').checked = true;
+        $('picker-orig').checked = true;
+      }
       updateCount();
     };
     // Collection builder controls.
@@ -852,7 +864,8 @@
         });
         translitFn = function (text) {
           return window.__transliterate
-            ? window.__transliterate(text).text : '';
+            ? window.__transliterate(text,
+                { underlineDigraphs: !!sel.underlineDigraphs }).text : '';
         };
       }
       var meta = picker.bookMeta(sel, codes, langNames);

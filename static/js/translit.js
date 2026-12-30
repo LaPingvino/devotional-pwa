@@ -599,9 +599,31 @@
     return null;
   }
 
+  // Underlined digraphs (Bahá'í print convention): sh kh gh ch
+  // zh th dh each write one Arabic/Persian letter. Configurable,
+  // off by default. Plain text: combining low line U+0332 under
+  // each digraph letter. HTML: <span class="dg">. Heuristic
+  // limit: this runs on the finished transliteration, so an
+  // accidental s+h etc. across a morpheme boundary looks the
+  // same as a true digraph; known cases are excepted below
+  // (tashíl تسهيل, ishál إسهال). Hyphenated boundaries
+  // (as-h…) never match. Assimilated article forms (ash-shams)
+  // underline both copies — both write the sun letter.
+  var DIGRAPH_EXCEPTIONS = ['tashíl', 'ishál', 'mushil'];
+  function underlineDigraphs(s, html) {
+    return s.replace(/[A-Za-záíúÁÍÚḀ-ỿ'ʻ-]+/g, function (word) {
+      if (DIGRAPH_EXCEPTIONS.indexOf(word.toLowerCase()) >= 0) return word;
+      return word.replace(/(sh|kh|gh|ch|zh|th|dh)/gi, function (d) {
+        return html ? '<span class="dg">' + d + '</span>'
+          : d[0] + '\u0332' + d[1] + '\u0332';
+      });
+    });
+  }
+
   // Main transliterate: returns {text: string, html: string}
-  // html has <span class="vp"> around predicted vowels
-  function transliterate(text) {
+  // html has <span class="vp"> around predicted vowels.
+  // opts.underlineDigraphs (default false): underline digraphs.
+  function transliterate(text, opts) {
     text = text.replace(/\u0644\u0627 \u0625\u0644\u0647/g, '\u0644\u0627\u0625\u0644\u0647')
                .replace(/[\u064A\u06CC]\u0627 \u0645\u0646/g, '\u064A\u0627\u0645\u0646');
     var tashkeelCount = (text.match(/[\u064B-\u0652\u0670]/g) || []).length;
@@ -721,6 +743,10 @@
     // Clean up alif-lam
     plain = cleanOutput(plain);
     html = cleanOutput(html);
+    if (opts && opts.underlineDigraphs) {
+      plain = underlineDigraphs(plain, false);
+      html = underlineDigraphs(html, true);
+    }
     return {text: plain, html: html};
   }
 
@@ -730,10 +756,12 @@
     // Only after space/start (not after ' which could be ayn)
     s = s.replace(/(^|[ \n])al(?=[a-z\u00E1\u00ED\u00FA\u02BB\u1E00-\u1EFF])/g, '$1al-');
     // Sun letter assimilation: al-XX → aX-X (consume doubled consonant from shadda)
-    s = s.replace(/al-([tdrzsnl\u1E63\u1E0D\u1E6D\u1E93\u1E25])\1*/g, function(m, c) {
+    // Digraph sun letters first, else single s/t/d wins (al-shams
+    // must become ash-shams, not as-shhams).
+    s = s.replace(/al-(sh|th|dh)h*/g, function(m, c) {
       return 'a' + c + '-' + c;
     });
-    s = s.replace(/al-(sh|th|dh)\1*/g, function(m, c) {
+    s = s.replace(/al-([tdrzsnl\u1E63\u1E0D\u1E6D\u1E93\u1E25])\1*/g, function(m, c) {
       return 'a' + c + '-' + c;
     });
     // Fix triple+ consonant runs from shadda-after-duplicate (lll→ll, rrr→rr, etc.)
@@ -940,15 +968,11 @@
   observer.observe(document.body, { childList: true });
 
   // Expose transliterate for use by other components (e.g. comparison view)
-  window.__transliterate = function(text) {
-    if (!vowelDict) {
-      // Synchronous fallback: transliterate without dictionary
-      return transliterate(text);
-    }
-    return transliterate(text);
+  window.__transliterate = function(text, opts) {
+    return transliterate(text, opts);
   };
-  window.__transliterateWithDict = function(text, cb) {
-    loadDict(function() { cb(transliterate(text)); });
+  window.__transliterateWithDict = function(text, cb, opts) {
+    loadDict(function() { cb(transliterate(text, opts)); });
   };
 
   // Add button to header
