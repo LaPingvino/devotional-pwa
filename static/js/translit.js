@@ -481,10 +481,57 @@
       'رفیق': 'raf\u00EDq', 'عرشی': '\u02BBarsh\u00ED',
       'فراغت': 'far\u00E1ghat', 'فردوس': 'firdaws',
       'مردم': 'mardum', 'ذلیل': 'dhal\u00EDl',
- 'عبادة': '\u02BBib\u00E1dah', 'عرفان': '\u02BBirf\u00E1n', 'قدرت': 'qudrat', 'قوت': 'quwwat', 'عجز': '\u02BBajz', 'ضعف': '\u1E0Da\u02BBf', 'اقتدار': 'iqtid\u00E1r', 'غناء': 'ghin\u00E1\'', 'غنآء': 'ghin\u00E1\'', 'لاإله': 'l\u00E1 il\u00E1ha', 'يامن': 'y\u00E1 man', 'یامن': 'y\u00E1 man',
+
+      // Corrections 2026-12-30 (Persian Hidden Words 47-50, checked
+      // against held fa text): known-word vowels, verb prefixes,
+      // embedded Arabic with case endings.
+      'پسران': 'pisar\u00E1n', 'آمال': '\u00E1m\u00E1l',
+      'جامه': 'j\u00E1mih', 'غرور': 'ghur\u00FAr', 'تن': 'tan',
+      'برآرید': 'bar-\u00E1r\u00EDd', 'ثوب': 'thawb',
+      'تکبر': 'takabbur', 'بدن': 'badan',
+      'بیندازید': 'biyand\u00E1z\u00EDd',
+      'سطر': 'sa\u1E6Dr', 'سیم': 'siyyum', 'اسطر': 'as\u1E6Dur',
+      'قدس': 'quds', 'لوح': 'law\u1E25', 'یاقوتی': 'y\u00E1q\u00FAt\u00ED',
+      'قلم': 'qalam', 'خفی': 'khaf\u00ED', 'ثبت': 'thabt',
+      'برادران': 'bar\u00E1dar\u00E1n', 'یکدیگر': 'yakd\u00EDg\u00E1r',
+      'مدارا': 'mud\u00E1r\u00E1', 'نمائید': "nam\u00E1'\u00EDd",
+      'دنیا': 'duny\u00E1', 'بردارید': 'bar-d\u00E1r\u00EDd',
+      'بعزت': 'bi-\u02BBizzat', 'افتخار': 'iftikhar',
+      'منمائید': "manam\u00E1'\u00EDd", 'ننگ': 'nang',
+      'مدارید': 'mad\u00E1r\u00EDd', 'قسم': 'qasam',
+      'بجمالم': 'bi-jam\u00E1lam', 'تراب': 'tur\u00E1b',
+      'خلق': 'khalq', 'نمودم': 'nam\u00FAdam',
+      'البته': 'al-battih', 'بتراب': 'bi-tur\u00E1b',
+      'برمیگردانم': 'bar-m\u00EDgard\u00E1nam',
+      'اغنیا': 'aghniy\u00E1', 'ناله': 'n\u00E1lih',
+      'سحرگاهی': 'sa\u1E25arg\u00E1h\u00ED', 'فقرا': 'fuqar\u00E1',
+      'اخبار': 'ikhb\u00E1r', 'کنید': 'kun\u00EDd',
+      'مبادا': 'mab\u00E1d\u00E1', 'غفلت': 'ghaflat',
+      'بهلاکت': 'bi-hal\u00E1kat', 'افتند': 'uftand',
+      'سدره': 'sidrih', 'دولت': 'dawlat', 'بی': 'b\u00ED',
+      'نصیب': 'na\u1E63\u00EDb', 'مانند': 'm\u00E1nand',
+      'الکرم': 'al-karamu', 'الجود': 'al-j\u00FAdu',
+      'خصالی': 'khi\u1E63\u00E1l\u00ED',
+      'فهنیئا': "fa-han\u00ED'an", 'لمن': 'li-man',
+      'تزین': 'tazayyana', 'بخصالی': 'bi-khi\u1E63\u00E1l\u00ED',
+      'ساذج': 's\u00E1dhij', 'هوی': 'haw\u00E1',
+      'حرص': '\u1E25ir\u1E63', 'گذاشت': 'gudhasht',
+      'بقناعت': 'bi-qin\u00E1\u02BBat', 'قانع': 'q\u00E1n\u00ED\u02BB',
+      'لازال': 'l\u00E1-z\u00E1l', 'حریص': '\u1E25ar\u00ED\u1E63',
+      'محروم': 'ma\u1E25r\u00FAm', 'بوده': 'b\u00FAdih',
+      'محبوب': 'ma\u1E25b\u00FAb', 'مقبول': 'maqb\u00FAl',
+      'را': 'r\u00E1', 'از': 'az', 'با': 'b\u00E1',
+     'عبادة': '\u02BBib\u00E1dah', 'عرفان': '\u02BBirf\u00E1n', 'قدرت': 'qudrat', 'قوت': 'quwwat', 'عجز': '\u02BBajz', 'ضعف': '\u1E0Da\u02BBf', 'اقتدار': 'iqtid\u00E1r', 'غناء': 'ghin\u00E1\'', 'غنآء': 'ghin\u00E1\'', 'لاإله': 'l\u00E1 il\u00E1ha', 'يامن': 'y\u00E1 man', 'یامن': 'y\u00E1 man',
     };
     for (var k in terms) KNOWN[normalizeKnownKey(k)] = terms[k];
   })();
+
+  // Nouns checked (2026-12-30, HW47-50) to carry unmarked ezafe
+  // before a following noun/adjective. Curated, not inferred:
+  // adding a noun here is a language judgement, recorded in tests.
+  var EZAFE_NOUNS = {};
+  ['پسران', 'ثوب', 'سطر', 'اسطر', 'لوح', 'قلم', 'ساذج', 'سحرگاهی']
+    .forEach(function (w) { EZAFE_NOUNS[normalizeKnownKey(w)] = true; });
 
 
   // Prefix/suffix analysis (2026-12-29): و/ب/ل/ف + known stem and
@@ -570,12 +617,28 @@
       // Check if this part is Arabic
       if (/[\u0621-\u065F\u0670-\u06FF]/.test(part)) {
         // Check known-word map (always — curated entries are reliable)
-        var knownKey = normalizeKnownKey(part);
+        // Ezafe marked in the held text with hamza above final heh
+        // (جامهٴ = jámih-'i): strip the marker for lookup, restore
+        // the ezafe in the output.
+        var ezafeMarked = /\u0674$/.test(part);
+        var barePart = ezafeMarked ? part.slice(0, -1) : part;
+        var knownKey = normalizeKnownKey(barePart);
         if (KNOWN[knownKey]) {
           var kt = KNOWN[knownKey];
           // Persian ezafe written with final ی: Khudáy-i mihrabán
           if (isPersianText && /\u0627\u06CC$/.test(part) && part.length > 2 &&
               pi < parts.length - 1 && /\u00E1y$/.test(kt)) kt += '-i';
+          if (ezafeMarked) kt += "-'i";
+          // Unmarked ezafe: curated nouns that take ezafe before a
+          // following noun/adjective in Persian text (pisarán-i
+          // ámál, saṭr-i siyyum). Heuristic — only listed nouns,
+          // never before را/است or a conjunction.
+          else if (isPersianText && EZAFE_NOUNS[knownKey] &&
+              pi + 2 < parts.length &&
+              /[\u0621-\u065F\u0670-\u06FF]/.test(parts[pi + 2]) &&
+              !/^(\u0631\u0627|\u0627\u0633\u062A|\u0648)$/.test(normalizeKnownKey(parts[pi + 2]))) {
+            kt += /\u00ED$/.test(kt) ? '-yi' : '-i';
+          }
           allSegs.push({t: kt, p: false});
           continue;
         }

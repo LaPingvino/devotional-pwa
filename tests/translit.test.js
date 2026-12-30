@@ -22,6 +22,27 @@ const CASES = [
   ['ای رفیق عرشی', 'Ay rafíq ʻarshí'],
   ['بد مشنو و بد مبین و خود را ذلیل مکن',
    'Bad mashnaw va bad mabín va khud rá dhalíl makun'],
+  // Persian Hidden Words 47–50 (evening reading 2026-12-30;
+  // generator output checked word by word against the held fa
+  // text — ezafe, verb prefixes, embedded Arabic case endings)
+  ['ای پسران آمال', 'Ay pisarán-i ámál'],
+  ['جامهٴ غرور را از تن برآرید و ثوب تکبّر از بدن بیندازید',
+   "Jámih-'i ghurúr rá az tan bar-áríd va thawb-i takabbur az badan biyandázíd"],
+  ['در سطر سیّم از اسطر قدس که در لوح یاقوتی از قلم خفیّ ثبت شده این است',
+   'Dar saṭr-i siyyum az asṭur-i quds kih dar lawḥ-i yáqútí az qalam-i khafí thabt shudih ín ast'],
+  ['ای برادران', 'Ay barádarán'],
+  ['با یکدیگر مدارا نمائید و از دنیا دل بردارید بعزّت افتخار منمائید و از ذلّت ننگ مدارید',
+   "Bá yakdígár mudárá namá'íd va az dunyá dil bar-dáríd bi-ʻizzat iftikhar manamá'íd va az dhillat nang madáríd"],
+  ['قسم بجمالم که کل را از تراب خلق نمودم و البتّه بتراب برمیگردانم',
+   'Qasam bi-jamálam kih kull rá az turáb khalq namúdam va al-battih bi-turáb bar-mígardánam'],
+  ['ای پسران تراب', 'Ay pisarán-i turáb'],
+  ['اغنیا را از نالهٴ سحرگاهی فقرا اخبار کنید که مبادا از غفلت بهلاکت افتند و از سدرهٴ دولت بی نصیب مانند',
+   "Aghniyá rá az nálih-'i saḥargáhí-yi fuqará ikhbár kuníd kih mabádá az ghaflat bi-halákat uftand va az sidrih-'i dawlat bí naṣíb mánand"],
+  ['الکرم و الجود من خصالی فهنیئاً لمن تزیّن بخصالی',
+   "Al-karamu va al-júdu min khiṣálí fa-haní'an li-man tazayyana bi-khiṣálí"],
+  ['ای ساذج هوی', 'Ay sádhij-i hawá'],
+  ['حرص را باید گذاشت و بقناعت قانع شد زیرا که لازال حریص محروم بوده و قانع محبوب و مقبول',
+   'Ḥirṣ rá báyad gudhasht va bi-qináʻat qáníʻ shud zírá kih lá-zál ḥaríṣ maḥrúm búdih va qáníʻ maḥbúb va maqbúl'],
 ];
 
 describe('translit.js', () => {
